@@ -1,0 +1,260 @@
+/*! NettleWeb Audio (nwaudio) API Declarations | MIT License (See LICENSE.md for more information) !*/
+/// <reference lib="es2015" />
+import NettleWeb from "@nettleweb/core";
+
+declare global {
+	export module NettleWeb.Audio {
+		/**
+		 * An object representation of a raw audio data.
+		 */
+		export interface RawAudio {
+			/**
+			 * The raw sample data of the audio
+			 */
+			samples: number[];
+			/**
+			 * The number of channel in the audio
+			 */
+			channels: number;
+			/**
+			 * The number of samples each second in the audio
+			 */
+			sampleRate: number;
+			/**
+			 * The format in which the audio data is encoded in. Currently only the following
+			 * formats are supported by this library.
+			 * - 1 (PCM)
+			 * - 3 (IEEE float)
+			 */
+			audioFormat: number;
+			/**
+			 * The number of bits (aka. bit depth) for each sample value. It must be 8, 16, 24 or 32
+			 * for PCM audio format, 32 or 64 for IEEE float audio format.
+			 */
+			bitsPerSample: number;
+		}
+
+		/**
+		 * Decode a wav-encoded audio buffer a `RawAudio` object.
+		 * 
+		 * Note: Only the formats listed below are supported:
+		 * - unsigned 8-bit PCM
+		 * - signed 16-bit PCM
+		 * - signed 24-bit PCM
+		 * - signed 32-bit PCM
+		 * - 32-bit float
+		 * - 64-bit float
+		 * 
+		 * @param data the binary data of a WAV file.
+		 */
+		export function wav2samples(data: Buffer): RawAudio;
+		/**
+		 * Encode a `RawAudio` object into a buffer using wav format.
+		 * 
+		 * Note: Only the formats listed below are supported:
+		 * - unsigned 8-bit PCM
+		 * - signed 16-bit PCM
+		 * - signed 24-bit PCM
+		 * - signed 32-bit PCM
+		 * - 32-bit float
+		 * - 64-bit float
+		 * 
+		 * @param data the raw audio data to be encoded
+		 */
+		export function samples2wav(data: RawAudio): Buffer;
+
+		/**
+		 * An object representation of a single MIDI note.
+		 */
+		export interface MIDINote {
+			/**
+			 * The MIDI note number representing the pitch of the note, varies from 0 to 127.
+			 * 60=C4  69=A4  108=C8
+			 */
+			pitch: number;
+			/**
+			 * The velocity of the note, varies from 0 to 127.
+			 */
+			velocity: number;
+			/**
+			 * The duration, in seconds, of the note.
+			 */
+			duration: number;
+			/**
+			 * The start time, in seconds, relative to the MIDI sequence.
+			 */
+			startTime: number;
+		}
+
+		/**
+		 * Decode a MIDI file buffer into a sequence. Currently this function only supports decoding
+		 * notes. Other metadata such as tempos, time signatures are ignored.
+		 * @param data the binary data of a MIDI file
+		 */
+		export function midi2seq(data: Buffer): MIDINote[];
+		/**
+		 * Encode a MIDI sequence into a binary MIDI buffer.
+		 * @param seq the MIDI notes to be encoded
+		 */
+		export function seq2midi(seq: MIDINote[]): Buffer;
+
+		/**
+		 * Available options for `resample`.
+		 */
+		export interface ResampleOptions {
+			/**
+			 * Set to true to produce the output in IEEE float audio format.
+			 * @default false
+			 */
+			float?: boolean | nul;
+			/**
+			 * The number of channels in the output audio data.
+			 * @default 1
+			 */
+			outputChannels?: number | nul;
+			/**
+			 * The new sample rate of the audio data.
+			 * @default 48000
+			 */
+			outputSampleRate?: number | nul;
+			/**
+			 * The new bit depth of the audio data.
+			 * @default 16
+			 */
+			outputBitsPerSample?: number | nul;
+		}
+
+		/**
+		 * Resample a raw audio data with new parameters.
+		 * @param audio the input audio data
+		 * @param options the options used for resampling
+		 */
+		export function resample(audio: RawAudio, options?: ResampleOptions | nul): RawAudio;
+
+		/**
+		 * Available options for `normalize`.
+		 */
+		export interface NormalizeOptions {
+			/**
+			 * The peak amplitude of the output audio. It determines the scale factor for the input.
+			 * @default 0.8
+			 */
+			maxAmplitude?: number | nul;
+		}
+
+		/**
+		 * Scale the amplitudes of a raw audio data to a given peak. Note: The output audio will
+		 * always be in float32 format. You may need to invoke `resample` to convert it into PCM
+		 * format.
+		 * @param audio the input audio data
+		 * @param options the options for normalizing
+		 */
+		export function normalize(audio: RawAudio, options?: NormalizeOptions | nul): RawAudio;
+
+		/**
+		 * Available options for `audio2midi`.
+		 */
+		export interface Audio2MIDIOptions {
+			/**
+			 * The tuning frequency of the A4 note.
+			 * @default 440
+			 */
+			tuning?: number | nul;
+			/**
+			 * The total number of frequency steps used in CQT.
+			 * @default 84
+			 */
+			numBins?: number | nul;
+			/**
+			 * The number of samples to advance between frames.
+			 * @default 1024
+			 */
+			hopSize?: number | nul;
+			/**
+			 * The number of samples per CQT frame.
+			 * @default 4096
+			 */
+			frameSize?: number | nul;
+			/**
+			 * The minimum frequency allowed for CQT.
+			 * @default 27.5 - A0 (lowest piano note)
+			 */
+			minFrequency?: number | nul;
+			/**
+			 * The number of semitones between each octave.
+			 * @default 12
+			 */
+			binsPerOctave?: number | nul;
+			/**
+			 * The minimum CQT magnitude for a note to be recognized.
+			 */
+			magnitudeThreshold?: number | nul;
+			/**
+			 * An optional callback function for tracking the conversion progress. Called after
+			 * processing 2 seconds of audio data each time.
+			 * @param timeSec The current time of the input audio processed in seconds
+			 * @param maxMagnitude The current maximum CQT magnitude value
+			 */
+			progressCallback?: ((
+				timeSec: number,
+				maxMagnitude: number
+			) => void) | nul;
+		}
+
+		/**
+		 * Convert a raw audio data into a MIDI sequence using constant Q transform. The input audio
+		 * must be mono (channels=1) for the conversion to work properly.
+		 * 
+		 * Note: This function is for testing only, as it does not handle overtones properly and the
+		 * output quality and performance is very limited.
+		 * @param audio the input audio data
+		 * @param options the options used for the transformation
+		 */
+		export function audio2midi(audio: RawAudio, options?: Audio2MIDIOptions | nul): MIDINote[];
+
+		/**
+		 * Available options for `midi2audio`.
+		 */
+		export interface MIDI2AudioOptions {
+			/**
+			 * @default 0.05
+			 */
+			gain?: number | nul;
+			/**
+			 * @default "sine"
+			 */
+			tone?: string | nul;
+			/**
+			 * @default false
+			 */
+			legato?: boolean | nul;
+			/**
+			 * @default 440
+			 */
+			tunine?: number | nul;
+			/**
+			 * @default 0.01
+			 */
+			attack?: number | nul;
+			/**
+			 * @default 0.02
+			 */
+			release?: number | nul;
+			/**
+			 * @default 48000
+			 */
+			sampleRate?: number | nul;
+		}
+
+		/**
+		 * Synthesize a MIDI sequence into raw audio data. The output samples will always be in
+		 * float32 format. You may need to invoke `resample` to convert it into PCM format.
+		 * 
+		 * Note: This function is for testing only. It does not supported advanced synthesizing
+		 * techniques such as soundfonts or predefined models.
+		 */
+		export function midi2audio(midi: MIDINote[], options?: MIDI2AudioOptions | nul): RawAudio;
+	}
+}
+
+export default NettleWeb.Audio;

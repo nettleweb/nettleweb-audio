@@ -1,0 +1,49 @@
+{
+	"name": "@nettleweb/audio",
+	"author": "Ruochen Jia",
+	"license": "MIT",
+	"version": "0.0.1",
+	"homepage": "https://github.com/nettleweb/nettleweb-audio",
+	"description": "A simple, lightweight raw audio and MIDI processing library written in pure JavaScript.",
+	"bin": {
+		"nwaudio": "bin.js",
+		"resample": "bin.js",
+		"normalize": "bin.js",
+		"audio2midi": "bin.js",
+		"midi2audio": "bin.js"
+	},
+	"main": "main.js",
+	"type": "module",
+	"types": "./types/types.d.ts",
+	"files": [
+		"/cli/",
+		"/out/",
+		"/types/",
+		"main.js",
+		"package.json"
+	],
+	"bugs": {
+		"url": "https://github.com/nettleweb/nettleweb-audio/issues",
+		"email": "support@nettleweb.com"
+	},
+	"engines": {
+		"node": ">=18.17.1",
+		"vscode": "^1.22.0"
+	},
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/nettleweb/nettleweb-audio.git"
+	},
+	"dependencies": {
+		"@nettleweb/audio": "link:",
+		"@nettleweb/core": "^0.0.5"
+	},
+	"devDependencies": {
+		"@types/node": "^22.15.17",
+		"typescript": "^5.8.3"
+	},
+	"scripts": {
+		"build": "./scripts/build.sh",
+		"buildcli": "./scripts/buildcli.sh"
+	}
+}
