@@ -36,10 +36,10 @@
 	},
 	"dependencies": {
 		"@nettleweb/audio": "link:",
-		"@nettleweb/core": "^0.0.5"
+		"@nettleweb/core": "^0.1.0"
 	},
 	"devDependencies": {
-		"@types/node": "^22.15.17",
+		"@types/node": "^22.15.29",
 		"typescript": "^5.8.3"
 	},
 	"scripts": {

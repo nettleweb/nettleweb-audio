@@ -1,6 +1,5 @@
 import NettleWeb from "@nettleweb/core";
 export default class CQT extends NettleWeb.Null {
-    #noiseProfile = null;
     #kernels;
     #weights;
     freqs;

@@ -1,6 +1,5 @@
 import CQT from "../util/CQT.js";
 
-
 interface FramePeak {
 	bin: number;
 	magnitude: number;
@@ -18,23 +17,25 @@ interface ActiveNote {
 	peakFrames: FramePeak[];
 }
 
-/**
- * Maps a magnitude value to MIDI velocity (0-127).
- * @param {number} magnitude The magnitude to map (e.g., average magnitude of a note).
- * @param {number} minMagnitude The minimum expected magnitude (e.g., slightly above threshold).
- * @param {number} maxMagnitude The maximum observed peak magnitude.
- * @returns {number} MIDI velocity (0-127).
- */
 function mapMagnitudeToVelocity(magnitude: number, minMagnitude: number, maxMagnitude: number): number {
-	if (maxMagnitude <= minMagnitude) {
-		return 64; // Avoid division by zero, return mid-velocity
-	}
-	// Ensure magnitude is within bounds before scaling
+	if (maxMagnitude <= minMagnitude)
+		return (magnitude > minMagnitude) ? 127 : 64;
+
 	const clampedMag = Math.max(minMagnitude, Math.min(magnitude, maxMagnitude));
-	const normalized = (clampedMag - minMagnitude) / (maxMagnitude - minMagnitude);
-	const velocity = Math.round(normalized * 127);
-	// Final clamp to ensure it's strictly within MIDI range
-	return Math.max(1, Math.min(velocity, 127));
+	if (clampedMag <= minMagnitude)
+		return 1;
+
+	const logMin = Math.log(minMagnitude);
+	const logMax = Math.log(maxMagnitude);
+	const logMag = Math.log(clampedMag);
+
+	// Scale logarithmically: (log(mag) - log(min)) / (log(max) - log(min))
+	// This gives a value from 0 to 1
+	const scaledLogValue = (logMag - logMin) / (logMax - logMin);
+
+	// Map to MIDI velocity range (e.g., 1 to 127)
+	// Velocity = min_vel + (max_vel - min_vel) * scaledLogValue
+	return Math.round(1 + 126 * scaledLogValue);
 }
 
 export default function audio2midi({ samples, sampleRate }: nwa.RawAudio, options?: nwa.Audio2MIDIOptions | nul): nwa.MIDINote[] {
@@ -55,9 +56,9 @@ export default function audio2midi({ samples, sampleRate }: nwa.RawAudio, option
 	const hopDurationSec = hopSize / sampleRate;
 
 	let currentTimeSec = 0;
-	let globalMaxMagnitude = 0; // To store the overall max peak magnitude for normalization
+	let globalMaxMagnitude = 0.001;
 
-	// --- 2. Perform CQT frame by frame & Find Peaks ---
+	// Perform CQT frame by frame and find peaks
 	for (let i = 0; i + frameSize <= totalSamples; i += hopSize) {
 		const data = cqt.processSignal(buffer.subarray(i, i + frameSize));
 		const peaks: FramePeak[] = [];
@@ -88,7 +89,7 @@ export default function audio2midi({ samples, sampleRate }: nwa.RawAudio, option
 			cb(currentTimeSec, globalMaxMagnitude);
 	}
 
-	// --- 3. Note Tracking & Formation (with Velocity Calculation) ---
+	// Note Tracking & Formation (with Velocity Calculation)
 	const midiNotes: nwa.MIDINote[] = [];
 	// Store active notes: { pitchBin: { startTime, lastTime, peakFrames: [peakData] } }
 	const activeNotes: Map<number, ActiveNote> = new Map();
