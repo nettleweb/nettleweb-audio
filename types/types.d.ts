@@ -5,13 +5,22 @@ import NettleWeb from "@nettleweb/core";
 declare global {
 	export module NettleWeb.Audio {
 		/**
+		 * An array-like object representing raw floating point audio samples. Can be an instance of
+		 * `Float32Array`, `Float64Array`, a plain `Array` of numbers.
+		 */
+		export interface Samples extends Iterable<number>, ArrayLike<number> {
+			[i: number]: number;
+			readonly length: number;
+		}
+
+		/**
 		 * An object representation of a raw audio data.
 		 */
 		export interface RawAudio {
 			/**
 			 * The raw sample data of the audio
 			 */
-			samples: number[];
+			samples: Samples;
 			/**
 			 * The number of channel in the audio
 			 */
@@ -36,7 +45,7 @@ declare global {
 
 		/**
 		 * Decode a wav-encoded audio buffer a `RawAudio` object.
-		 * 
+		 *
 		 * Note: Only the formats listed below are supported:
 		 * - unsigned 8-bit PCM
 		 * - signed 16-bit PCM
@@ -44,13 +53,13 @@ declare global {
 		 * - signed 32-bit PCM
 		 * - 32-bit float
 		 * - 64-bit float
-		 * 
+		 *
 		 * @param data the binary data of a WAV file.
 		 */
 		export function wav2samples(data: Buffer): RawAudio;
 		/**
 		 * Encode a `RawAudio` object into a buffer using wav format.
-		 * 
+		 *
 		 * Note: Only the formats listed below are supported:
 		 * - unsigned 8-bit PCM
 		 * - signed 16-bit PCM
@@ -58,7 +67,7 @@ declare global {
 		 * - signed 32-bit PCM
 		 * - 32-bit float
 		 * - 64-bit float
-		 * 
+		 *
 		 * @param data the raw audio data to be encoded
 		 */
 		export function samples2wav(data: RawAudio): Buffer;
@@ -204,7 +213,7 @@ declare global {
 		/**
 		 * Convert a raw audio data into a MIDI sequence using constant Q transform. The input audio
 		 * must be mono (channels=1) for the conversion to work properly.
-		 * 
+		 *
 		 * Note: This function is for testing only, as it does not handle overtones properly and the
 		 * output quality and performance is very limited.
 		 * @param audio the input audio data
@@ -249,11 +258,58 @@ declare global {
 		/**
 		 * Synthesize a MIDI sequence into raw audio data. The output samples will always be in
 		 * float32 format. You may need to invoke `resample` to convert it into PCM format.
-		 * 
+		 *
 		 * Note: This function is for testing only. It does not supported advanced synthesizing
 		 * techniques such as soundfonts or predefined models.
 		 */
 		export function midi2audio(midi: MIDINote[], options?: MIDI2AudioOptions | nul): RawAudio;
+
+		export interface NoiseSynthesizer {
+			/**
+			 * The random number generator used by the synthesizer.
+			 */
+			random: Random;
+			/**
+			 * The amplitude multiplier to be used for the output samples. Can be set to any values
+			 * within the range [-1, 1].
+			 */
+			amplitude: number;
+			/**
+			 * Set the synthesized data to the input samples, and return the modified samples. When
+			 * `override` is set to `true`, this function will ignore and override the input samples
+			 * instead of adding to them.
+			 */
+			synth<T extends Samples>(samples: T, override?: boolean | nul): T;
+			/**
+			 * Reset the synthesizer to its initial state for generating a new, unrelated sample.
+			 */
+			reset(): void;
+		}
+		export const NoiseSynthesizer: {
+			new(): NoiseSynthesizer;
+			readonly prototype: NoiseSynthesizer;
+		};
+
+		export interface PinkNoiseSynthesizer extends NoiseSynthesizer {
+		}
+		export const PinkNoiseSynthesizer: {
+			new(): PinkNoiseSynthesizer;
+			readonly prototype: PinkNoiseSynthesizer;
+		};
+
+		export interface BrownNoiseSynthesizer extends NoiseSynthesizer {
+		}
+		export const BrownNoiseSynthesizer: {
+			new(): BrownNoiseSynthesizer;
+			readonly prototype: BrownNoiseSynthesizer;
+		};
+
+		export interface WhiteNoiseSynthesizer extends NoiseSynthesizer {
+		}
+		export const WhiteNoiseSynthesizer: {
+			new(): WhiteNoiseSynthesizer;
+			readonly prototype: WhiteNoiseSynthesizer;
+		};
 	}
 }
 

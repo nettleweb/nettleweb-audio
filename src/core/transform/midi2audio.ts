@@ -18,7 +18,7 @@ export default function midi2audio(notes: nwa.MIDINote[], options?: nwa.MIDI2Aud
 
 	// Create buffer to store samples
 	const totalSamples = Math.ceil(totalDuration * sampleRate);
-	const samples = new Array(totalSamples).fill(0);
+	const samples = new Float64Array(totalSamples);
 
 	// Process each MIDI note
 	for (const { pitch, velocity, startTime, duration } of notes) {

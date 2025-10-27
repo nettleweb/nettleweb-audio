@@ -7,6 +7,10 @@ import midi2seq from "./midi/midi2seq.js";
 import resample from "./wav/resample.js";
 import midi2audio from "./transform/midi2audio.js";
 import normalize from "./wav/normalize.js";
+import NoiseSynthesizer from "./synth/NoiseSynthesizer.js";
+import PinkNoiseSynthesizer from "./synth/PinkNoiseSynthesizer.js";
+import WhiteNoiseSynthesizer from "./synth/WhiteNoiseSynthesizer.js";
+import BrownNoiseSynthesizer from "./synth/BrownNoiseSynthesizer.js";
 
 const module: typeof NettleWeb.Audio = {
 	midi2seq: midi2seq,
@@ -16,7 +20,11 @@ const module: typeof NettleWeb.Audio = {
 	audio2midi: audio2midi,
 	midi2audio: midi2audio,
 	samples2wav: samples2wav,
-	wav2samples: wav2samples
+	wav2samples: wav2samples,
+	NoiseSynthesizer: NoiseSynthesizer,
+	PinkNoiseSynthesizer: PinkNoiseSynthesizer,
+	WhiteNoiseSynthesizer: WhiteNoiseSynthesizer,
+	BrownNoiseSynthesizer: BrownNoiseSynthesizer
 };
 
 NettleWeb.loadModule("audio", { Audio: module });
