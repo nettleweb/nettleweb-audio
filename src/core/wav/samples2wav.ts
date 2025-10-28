@@ -1,4 +1,8 @@
-export default function samples2wav({ samples, sampleRate, channels, audioFormat, bitsPerSample }: nwa.RawAudio): NettleWeb.Buffer {
+import { clamp16, clamp24, clamp32, clampInt } from "../util/math.js";
+
+export default function samples2wav({ samples, sampleRate, channels }: nwa.RawAudio, options?: nwa.Samples2WavOptions | nul): NettleWeb.Buffer {
+	const audioFormat = (options ||= {}).audioFormat || 3;
+	const bitsPerSample = options.bitsPerSample || 32;
 	const bytesPerSample = bitsPerSample / 8;
 	const blockAlign = channels * bytesPerSample;
 	const dataSize = samples.length * bytesPerSample;
@@ -34,18 +38,18 @@ export default function samples2wav({ samples, sampleRate, channels, audioFormat
 			switch (bitsPerSample) {
 				case 8:
 					for (const sample of samples)
-						buffer[offset++] = Math.max(0, Math.min(255, sample + 128)); // clamp unsigned
+						buffer[offset++] = clampInt(sample * 128 + 128, 0, 255); // clamp unsigned
 					break;
 				case 16:
 					for (const sample of samples) {
-						const clamped = Math.max(-32768, Math.min(32767, sample));
+						const clamped = clamp16(sample * 0x8000);
 						buffer[offset++] = clamped & 0xff;
 						buffer[offset++] = (clamped >> 8) & 0xff;
 					}
 					break;
 				case 24:
 					for (const sample of samples) {
-						const clamped = Math.max(-8388608, Math.min(8388607, sample));
+						const clamped = clamp24(sample * 0x8000_00);
 						buffer[offset++] = clamped & 0xff;
 						buffer[offset++] = (clamped >> 8) & 0xff;
 						buffer[offset++] = (clamped >> 16) & 0xff;
@@ -53,7 +57,7 @@ export default function samples2wav({ samples, sampleRate, channels, audioFormat
 					break;
 				case 32:
 					for (const sample of samples) {
-						const clamped = Math.max(-2147483648, Math.min(2147483647, sample));
+						const clamped = clamp32(sample * 0x8000_0000);
 						buffer[offset++] = clamped & 0xff;
 						buffer[offset++] = (clamped >> 8) & 0xff;
 						buffer[offset++] = (clamped >> 16) & 0xff;
@@ -66,6 +70,12 @@ export default function samples2wav({ samples, sampleRate, channels, audioFormat
 			break;
 		case 3: // IEEE float
 			switch (bitsPerSample) {
+				case 16:
+					for (const sample of samples) {
+						(view as any).setFloat16(offset, sample, true);
+						offset += 2;
+					}
+					break;
 				case 32:
 					for (const sample of samples) {
 						view.setFloat32(offset, sample, true);

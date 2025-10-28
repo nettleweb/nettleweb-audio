@@ -1,108 +1,106 @@
-function resampleChannel(samples: number[], inRate: number, outRate: number): number[] {
-	const ratio = outRate / inRate;
-	const sLength = samples.length;
-	const newLength = Math.round(sLength * ratio);
-	const resampled = new Array(newLength);
+function adjustChannels(samples: nwa.Samples, original: number, target: number): nwa.Samples {
+	if (original === target)
+		return samples;
 
-	for (let i = 0; i < newLength; i++) {
-		const index = i / ratio;
-		const prev = Math.floor(index);
-		const next = Math.ceil(index);
-		const frac = index - prev;
+	const inputFrames = samples.length / original;
 
-		if (next >= sLength)
-			resampled[i] = samples[sLength - 1];
-		else if (prev === next)
-			resampled[i] = samples[prev];
-		else
-			resampled[i] = samples[prev] + (samples[next] - samples[prev]) * frac;
+	if (original === 1 && target > 1) {
+		// Mono to N-channel: Duplicate mono sample across all new channels
+		const output = new Float32Array(inputFrames * target);
+		for (let i = 0; i < inputFrames; i++) {
+			const inputStart = i * target;
+			const monoSample = samples[i];
+
+			for (let c = 0; c < target; c++)
+				output[inputStart + c] = monoSample;
+		}
+		return output;
+	} else if (original > 1 && target === 1) {
+		// N-channel to Mono: Average all channel samples
+		const output = new Float32Array(inputFrames);
+		for (let i = 0; i < inputFrames; i++) {
+			const start = i * original;
+			let sum: number = 0;
+
+			for (let c = 0; c < original; c++)
+				sum += samples[start + c];
+
+			output[i] = sum / original;
+		}
+		return output;
+	} else {
+		// N-channel to M-channel (M > 1, N > 1, N != M): Complex and less common.
+		// For simplicity and quality, we first convert to mono and then to the target channels.
+		const output = new Float32Array(inputFrames * target);
+		for (let i = 0; i < inputFrames; i++) {
+			const inputStart = i * original;
+			const outputStart = i * target;
+
+			let monoSum = 0;
+			for (let c = 0; c < original; c++)
+				monoSum += samples[inputStart + c];
+
+			const monoSample = monoSum / original;
+			for (let c = 0; c < target; c++)
+				output[outputStart + c] = monoSample;
+		}
+		return output;
 	}
-
-	return resampled;
-}
-
-function adjustChannels(channels: Array<number[]>, targetCount: number): Array<number[]> {
-	const chLength = channels.length;
-	if (chLength === targetCount) // no change
-		return channels;
-	if (chLength === 1 && targetCount === 2) // mono to stereo
-		return [channels[0], channels[0]];
-	if (chLength === 2 && targetCount === 1) { // stereo to mono
-		const mono = channels[0];
-		const length = mono.length;
-
-		for (let i = 0; i < length; i++)
-			mono[i] += channels[1][i] / 2;
-
-		return [mono];
-	}
-
-	// Truncate or pad with zeros
-	const result = new Array(targetCount);
-	for (let i = 0; i < targetCount; i++)
-		result[i] = i < chLength ? channels[i] : new Array(channels[0].length).fill(0);
-
-	return result;
 }
 
 export default function resample({
 	samples: inputSamples,
 	channels: inputChannels,
-	sampleRate: inputSampleRate,
-	audioFormat: inputAudioFormat,
-	bitsPerSample: inputBitsPerSample
+	sampleRate: inputSampleRate
 }: nwa.RawAudio, options?: nwa.ResampleOptions | nul): nwa.RawAudio {
-	const outputFloat = (options ||= {}).float ?? false;
+	const outputSampleRate = (options ||= {}).outputSampleRate || 48000;
 	const outputChannels = options.outputChannels || 1;
-	const outputSampleRate = options.outputSampleRate || 48000;
-	const outputBitsPerSample = options.outputBitsPerSample || 16;
 
-	const channels = new Array<number[]>(inputChannels);
-	const sLength = inputSamples.length;
-	const length = sLength - (sLength % inputChannels);
+	// --- 1. Channel Conversion (First Pass) ---
+	inputSamples = adjustChannels(inputSamples, inputChannels, outputChannels);
 
-	// deinterleave channels
-	if (inputAudioFormat === 1) { // PCM input - normalize to [-1, 1]
-		const maxInput = Math.pow(2, inputBitsPerSample - 1);
-		for (let i = 0; i < length; i++)
-			(channels[i % inputChannels] ||= []).push(inputSamples[i] / maxInput);
-	} else { // float32 input - use directly (assuming [-1, 1] range)
-		for (let i = 0; i < length; i++)
-			(channels[i % inputChannels] ||= []).push(inputSamples[i]);
+	// --- 2. Sample Rate Conversion (Resampling) ---
+	// The sample rate is applied only to the intermediate buffer (which now has targetChannels or originalChannels).
+	// const sourceChannels = intermediateBuffer === inputBuffer ? originalChannels : targetChannels;
+	const ratio = inputSampleRate / outputSampleRate;
+	if (ratio === 1) {
+		// No sample rate change needed
+		return {
+			samples: inputSamples,
+			channels: outputChannels,
+			sampleRate: outputSampleRate
+		};
 	}
 
-	// resample individual channels
-	for (let i = 0; i < inputChannels; i++)
-		channels[i] = resampleChannel(channels[i], inputSampleRate, outputSampleRate);
+	const sourceLength = inputSamples.length;
+	const targetLength = Math.ceil((sourceLength / outputChannels) / ratio) * outputChannels; // Calculate total length in samples
+	const outputBuffer = new Float32Array(targetLength);
 
-	// adjust channel count
-	const adjusted = adjustChannels(channels, outputChannels);
-	const sampleLength = adjusted[0].length;
+	for (let c = 0; c < inputChannels; c++) { // Process one channel at a time
+		const length = targetLength / inputChannels;
 
-	// interleave channels and change bit depth
-	const result: number[] = [];
+		for (let i = 0; i < length; i++) { // Output frames
+			// Current sample index in the source buffer
+			const sourceIndexFloat = i * ratio;
+			const sourceIndexInt = Math.floor(sourceIndexFloat);
+			const fraction = sourceIndexFloat - sourceIndexInt;
 
-	if (outputFloat) { // Float32 output - clamp to [-1, 1]
-		for (let i = 0; i < sampleLength; i++) {
-			for (const channel of adjusted)
-				result.push(Math.max(-1, Math.min(1, channel[i])));
-		}
-	} else { // Integer output - scale and round
-		const maxOutput = Math.pow(2, outputBitsPerSample - 1);
-		for (let i = 0; i < sampleLength; i++) {
-			for (const channel of adjusted) {
-				const clamped = Math.max(-1, Math.min(1, channel[i]));
-				const scaled = Math.round(clamped * maxOutput);
-				result.push(Math.max(-maxOutput, Math.min(scaled, maxOutput - 1)));
-			}
+			// Get the samples for interpolation
+			const sample1Index = sourceIndexInt * inputChannels + c;
+			const sample2Index = (sourceIndexInt + 1) * inputChannels + c;
+
+			const s1 = inputSamples[sample1Index] || 0; // Current sample
+			// Next sample (handle end of buffer case)
+			const s2 = (sample2Index < sourceLength) ? inputSamples[sample2Index] : s1;
+
+			// Linear Interpolation: result = s1 + (s2 - s1) * fraction
+			outputBuffer[i * inputChannels + c] = s1 + (s2 - s1) * fraction;
 		}
 	}
 
 	return {
-		samples: result,
+		samples: outputBuffer,
 		channels: outputChannels,
-		sampleRate: outputSampleRate,
-		audioFormat: outputFloat ? 3 : 1,
-		bitsPerSample: outputBitsPerSample
+		sampleRate: outputSampleRate
 	};
 }

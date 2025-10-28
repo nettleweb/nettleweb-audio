@@ -198,8 +198,6 @@ export default function midi2audio(notes, options) {
     return {
         samples: samples,
         channels: 1,
-        sampleRate: sampleRate,
-        audioFormat: 3,
-        bitsPerSample: 32
+        sampleRate: sampleRate
     };
 }

@@ -5,8 +5,8 @@ import NettleWeb from "@nettleweb/core";
 declare global {
 	export module NettleWeb.Audio {
 		/**
-		 * An array-like object representing raw floating point audio samples. Can be an instance of
-		 * `Float32Array`, `Float64Array`, a plain `Array` of numbers.
+		 * An array-like object representing raw floating point audio samples, can be an instance of
+		 * `Float32Array`, `Float64Array` or a plain `Array` of numbers.
 		 */
 		export interface Samples extends Iterable<number>, ArrayLike<number> {
 			[i: number]: number;
@@ -14,31 +14,33 @@ declare global {
 		}
 
 		/**
-		 * An object representation of a raw audio data.
+		 * An object representation of raw audio data.
 		 */
 		export interface RawAudio {
 			/**
-			 * The raw sample data of the audio
+			 * The raw sample data of the audio in floating point format.
 			 */
 			samples: Samples;
 			/**
-			 * The number of channel in the audio
+			 * The number of channel in the audio.
 			 */
 			channels: number;
 			/**
-			 * The number of samples each second in the audio
+			 * The number of samples each second in the audio.
 			 */
 			sampleRate: number;
+		}
+
+		/**
+		 * An object with additional properties for audio data decoded from wav format.
+		 */
+		export interface WavSamples extends RawAudio {
 			/**
-			 * The format in which the audio data is encoded in. Currently only the following
-			 * formats are supported by this library.
-			 * - 1 (PCM)
-			 * - 3 (IEEE float)
+			 * The format in which the audio data is encoded in. (1 = PCM, 3 = IEEE float)
 			 */
 			audioFormat: number;
 			/**
-			 * The number of bits (aka. bit depth) for each sample value. It must be 8, 16, 24 or 32
-			 * for PCM audio format, 32 or 64 for IEEE float audio format.
+			 * The bit depth of the audio data.
 			 */
 			bitsPerSample: number;
 		}
@@ -56,7 +58,25 @@ declare global {
 		 *
 		 * @param data the binary data of a WAV file.
 		 */
-		export function wav2samples(data: Buffer): RawAudio;
+		export function wav2samples(data: Buffer): WavSamples;
+
+		/**
+		 * Available options for `samples2wav`.
+		 */
+		export interface Samples2WavOptions {
+			/**
+			 * The format in which the audio data is encoded in. Only the following formats are
+			 * supported:
+			 * - 1 (PCM)
+			 * - 3 (IEEE float)
+			 */
+			audioFormat?: number | nul;
+			/**
+			 * The number of bits (aka. bit depth) for each sample value. It must be 8, 16, 24 or 32
+			 * for PCM audio format, 32 or 64 for IEEE float audio format.
+			 */
+			bitsPerSample?: number | nul;
+		}
 		/**
 		 * Encode a `RawAudio` object into a buffer using wav format.
 		 *
@@ -70,7 +90,7 @@ declare global {
 		 *
 		 * @param data the raw audio data to be encoded
 		 */
-		export function samples2wav(data: RawAudio): Buffer;
+		export function samples2wav(data: RawAudio, options?: Samples2WavOptions): Buffer;
 
 		/**
 		 * An object representation of a single MIDI note.
@@ -112,11 +132,6 @@ declare global {
 		 */
 		export interface ResampleOptions {
 			/**
-			 * Set to true to produce the output in IEEE float audio format.
-			 * @default false
-			 */
-			float?: boolean | nul;
-			/**
 			 * The number of channels in the output audio data.
 			 * @default 1
 			 */
@@ -126,11 +141,6 @@ declare global {
 			 * @default 48000
 			 */
 			outputSampleRate?: number | nul;
-			/**
-			 * The new bit depth of the audio data.
-			 * @default 16
-			 */
-			outputBitsPerSample?: number | nul;
 		}
 
 		/**
@@ -158,7 +168,7 @@ declare global {
 		 * @param audio the input audio data
 		 * @param options the options for normalizing
 		 */
-		export function normalize(audio: RawAudio, options?: NormalizeOptions | nul): RawAudio;
+		export function normalize<T extends Samples>(samples: T, options?: NormalizeOptions | nul): T;
 
 		/**
 		 * Available options for `audio2midi`.

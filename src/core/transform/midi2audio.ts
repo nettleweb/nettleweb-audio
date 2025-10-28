@@ -236,8 +236,6 @@ export default function midi2audio(notes: nwa.MIDINote[], options?: nwa.MIDI2Aud
 	return {
 		samples: samples,
 		channels: 1,
-		sampleRate: sampleRate,
-		audioFormat: 3,
-		bitsPerSample: 32
+		sampleRate: sampleRate
 	};
 }
