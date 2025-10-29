@@ -11,6 +11,11 @@ import NoiseSynthesizer from "./synth/NoiseSynthesizer.js";
 import PinkNoiseSynthesizer from "./synth/PinkNoiseSynthesizer.js";
 import WhiteNoiseSynthesizer from "./synth/WhiteNoiseSynthesizer.js";
 import BrownNoiseSynthesizer from "./synth/BrownNoiseSynthesizer.js";
+import ToneSynthesizer from "./synth/ToneSynthesizer.js";
+import SineSynthesizer from "./synth/SineSynthesizer.js";
+import SawtoothSynthesizer from "./synth/SawtoothSynthesizer.js";
+import TriangleSynthesizer from "./synth/TriangleSynthesizer.js";
+import SquareSynthesizer from "./synth/SquareSynthesizer.js";
 
 const module: typeof NettleWeb.Audio = {
 	midi2seq: midi2seq,
@@ -21,6 +26,11 @@ const module: typeof NettleWeb.Audio = {
 	midi2audio: midi2audio,
 	samples2wav: samples2wav,
 	wav2samples: wav2samples,
+	ToneSynthesizer: ToneSynthesizer,
+	SineSynthesizer: SineSynthesizer,
+	SquareSynthesizer: SquareSynthesizer,
+	SawtoothSynthesizer: SawtoothSynthesizer,
+	TriangleSynthesizer: TriangleSynthesizer,
 	NoiseSynthesizer: NoiseSynthesizer,
 	PinkNoiseSynthesizer: PinkNoiseSynthesizer,
 	WhiteNoiseSynthesizer: WhiteNoiseSynthesizer,
@@ -28,5 +38,11 @@ const module: typeof NettleWeb.Audio = {
 };
 
 NettleWeb.loadModule("audio", { Audio: module });
+const define = Object.defineProperty.bind(Object, module);
+const desc: PropertyDescriptor = {
+	writable: false,
+	enumerable: false,
+	configurable: false
+}; desc.value = module; define("default", desc); desc.value = true; define("__esModule", desc);
 
-export default module;
+export default Object.freeze(Object.setPrototypeOf(module, null));

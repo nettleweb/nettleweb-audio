@@ -69,11 +69,13 @@ declare global {
 			 * supported:
 			 * - 1 (PCM)
 			 * - 3 (IEEE float)
+			 * @default 3
 			 */
 			audioFormat?: number | nul;
 			/**
 			 * The number of bits (aka. bit depth) for each sample value. It must be 8, 16, 24 or 32
 			 * for PCM audio format, 32 or 64 for IEEE float audio format.
+			 * @default 32
 			 */
 			bitsPerSample?: number | nul;
 		}
@@ -236,33 +238,10 @@ declare global {
 		 */
 		export interface MIDI2AudioOptions {
 			/**
-			 * @default 0.05
+			 * The synthesizer to use for producing samples from MIDI notes. A `SineSynthesizer`
+			 * with default settings is used when not specified.
 			 */
-			gain?: number | nul;
-			/**
-			 * @default "sine"
-			 */
-			tone?: string | nul;
-			/**
-			 * @default false
-			 */
-			legato?: boolean | nul;
-			/**
-			 * @default 440
-			 */
-			tunine?: number | nul;
-			/**
-			 * @default 0.01
-			 */
-			attack?: number | nul;
-			/**
-			 * @default 0.02
-			 */
-			release?: number | nul;
-			/**
-			 * @default 48000
-			 */
-			sampleRate?: number | nul;
+			synth?: ToneSynthesizer | nul;
 		}
 
 		/**
@@ -274,24 +253,95 @@ declare global {
 		 */
 		export function midi2audio(midi: MIDINote[], options?: MIDI2AudioOptions | nul): RawAudio;
 
+		export interface ToneSynthesizer {
+			/**
+			 * @default 0.08
+			 */
+			gain: number;
+			/**
+			 * @default 440
+			 */
+			tuning: number;
+			/**
+			 * @default 0.02
+			 */
+			attack: number;
+			/**
+			 * @default 0.05
+			 */
+			release: number;
+			/**
+			 * @default 48000
+			 */
+			sampleRate: number;
+			/**
+			 * Synthesize the tone onto the input sample array, and return the modified sample array.
+			 * This method by default adds the synthesized samples on top of the original samples.
+			 * If you need clean synthesized samples, you need to zero the array or create a new
+			 * one before passing to this function.
+			 * @param samples The input samples in float array.
+			 * @param pitch The MIDI note number.
+			 * @param velocity The MIDI velocity attribute. When not set, it defaults to 80.
+			 * @param duration The duration in seconds. When not set, it is determined from the
+			 * length of the input samples.
+			 */
+			synth<T extends Samples>(samples: T, pitch: number, velocity?: number | nul, duration?: number | nul): T;
+		}
+		export const ToneSynthesizer: {
+			new(): ToneSynthesizer;
+			readonly prototype: ToneSynthesizer;
+		};
+
+		export interface SineSynthesizer extends ToneSynthesizer {
+		}
+		export const SineSynthesizer: {
+			new(): SineSynthesizer;
+			readonly prototype: SineSynthesizer;
+		};
+
+		export interface SquareSynthesizer extends ToneSynthesizer {
+		}
+		export const SquareSynthesizer: {
+			new(): SquareSynthesizer;
+			readonly prototype: SquareSynthesizer;
+		};
+
+		export interface SawtoothSynthesizer extends ToneSynthesizer {
+		}
+		export const SawtoothSynthesizer: {
+			new(): SawtoothSynthesizer;
+			readonly prototype: SawtoothSynthesizer;
+		};
+
+		export interface TriangleSynthesizer extends ToneSynthesizer {
+		}
+		export const TriangleSynthesizer: {
+			new(): TriangleSynthesizer;
+			readonly prototype: TriangleSynthesizer;
+		};
+
 		export interface NoiseSynthesizer {
 			/**
 			 * The random number generator used by the synthesizer.
+			 * @default [[Math.random]]
 			 */
 			random: Random;
 			/**
 			 * The amplitude multiplier to be used for the output samples. Can be set to any values
 			 * within the range [-1, 1].
+			 * @default 1.0
 			 */
 			amplitude: number;
 			/**
-			 * Set the synthesized data to the input samples, and return the modified samples. When
-			 * `override` is set to `true`, this function will ignore and override the input samples
-			 * instead of adding to them.
+			 * Synthesize onto the input sample array, and return the modified sample array.
+			 * @param samples The input samples in float array.
+			 * @param override Set to `true` to zero the input sample data before processing. When
+			 * this is set to `false` (by default), the synthesized samples will be added on top of
+			 * the original samples.
 			 */
 			synth<T extends Samples>(samples: T, override?: boolean | nul): T;
 			/**
-			 * Reset the synthesizer to its initial state for generating a new, unrelated sample.
+			 * Reset the synthesizer to its initial state.
 			 */
 			reset(): void;
 		}

@@ -10,7 +10,7 @@ export default class PinkNoiseSynthesizer extends NoiseSynthesizer implements nw
 		const rand = this.random;
 		const amp = this.amplitude;
 
-		let b0 = this.#b0
+		let b0 = this.#b0;
 		let b1 = this.#b1;
 		let b2 = this.#b2;
 
