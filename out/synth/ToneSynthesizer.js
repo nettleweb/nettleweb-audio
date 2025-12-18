@@ -12,9 +12,9 @@ export default class ToneSynthesizer extends NettleWeb.Null {
         const { attack, release, sampleRate } = this; // cache local variables
         const length = samples.length;
         const frequency = this.tuning * Math.pow(2, (pitch - 69) / 12);
-        const numSamples = Math.min(length, Math.floor((duration ??= length / sampleRate) * sampleRate));
+        const numSamples = Math.min(length, Math.floor((duration ??= (length / sampleRate)) * sampleRate));
         const phaseIncrement = frequency / sampleRate;
-        const velocityMultipler = this.gain * Math.pow(10, ((velocity ||= 80) / 127) - 1);
+        const velocityMultipler = this.gain * Math.pow(10, ((velocity ??= 80) / 127) - 1);
         let phase = 0;
         for (let i = 0; i < numSamples; i++) {
             const time = i / sampleRate;

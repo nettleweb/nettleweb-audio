@@ -16,6 +16,7 @@ import SineSynthesizer from "./synth/SineSynthesizer.js";
 import SawtoothSynthesizer from "./synth/SawtoothSynthesizer.js";
 import TriangleSynthesizer from "./synth/TriangleSynthesizer.js";
 import SquareSynthesizer from "./synth/SquareSynthesizer.js";
+import PianoSynthesizer from "./synth/PianoSynthesizer.js";
 const module = {
     midi2seq: midi2seq,
     seq2midi: seq2midi,
@@ -30,6 +31,7 @@ const module = {
     SquareSynthesizer: SquareSynthesizer,
     SawtoothSynthesizer: SawtoothSynthesizer,
     TriangleSynthesizer: TriangleSynthesizer,
+    PianoSynthesizer: PianoSynthesizer,
     NoiseSynthesizer: NoiseSynthesizer,
     PinkNoiseSynthesizer: PinkNoiseSynthesizer,
     WhiteNoiseSynthesizer: WhiteNoiseSynthesizer,

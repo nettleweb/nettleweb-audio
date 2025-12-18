@@ -242,6 +242,10 @@ declare global {
 			 * with default settings is used when not specified.
 			 */
 			synth?: ToneSynthesizer | nul;
+			/**
+			 * An optional callback for tracking the progress.
+			 */
+			progressCallback?: ((timeSec: number) => void) | nul;
 		}
 
 		/**
@@ -318,6 +322,13 @@ declare global {
 		export const TriangleSynthesizer: {
 			new(): TriangleSynthesizer;
 			readonly prototype: TriangleSynthesizer;
+		};
+
+		export interface PianoSynthesizer {
+		}
+		export const PianoSynthesizer: {
+			new(): PianoSynthesizer;
+			readonly prototype: PianoSynthesizer;
 		};
 
 		export interface NoiseSynthesizer {

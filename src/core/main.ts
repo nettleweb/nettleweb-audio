@@ -16,6 +16,7 @@ import SineSynthesizer from "./synth/SineSynthesizer.js";
 import SawtoothSynthesizer from "./synth/SawtoothSynthesizer.js";
 import TriangleSynthesizer from "./synth/TriangleSynthesizer.js";
 import SquareSynthesizer from "./synth/SquareSynthesizer.js";
+import PianoSynthesizer from "./synth/PianoSynthesizer.js";
 
 const module: typeof NettleWeb.Audio = {
 	midi2seq: midi2seq,
@@ -31,6 +32,7 @@ const module: typeof NettleWeb.Audio = {
 	SquareSynthesizer: SquareSynthesizer,
 	SawtoothSynthesizer: SawtoothSynthesizer,
 	TriangleSynthesizer: TriangleSynthesizer,
+	PianoSynthesizer: PianoSynthesizer,
 	NoiseSynthesizer: NoiseSynthesizer,
 	PinkNoiseSynthesizer: PinkNoiseSynthesizer,
 	WhiteNoiseSynthesizer: WhiteNoiseSynthesizer,
