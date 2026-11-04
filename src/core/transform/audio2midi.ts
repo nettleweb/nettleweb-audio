@@ -46,7 +46,7 @@ export default function audio2midi({ samples, sampleRate }: nwa.RawAudio, option
 	const frameSize = options.frameSize || 4096;
 	const minFrequency = options.minFrequency || 27.5; // A0
 	const binsPerOctave = options.binsPerOctave || 12;
-	const magnitudeThreshold = options.magnitudeThreshold || 10.0; // ** CRITICAL TUNING PARAMETER **
+	const magnitudeThreshold = options.magnitudeThreshold || 0.001; // ** CRITICAL TUNING PARAMETER **
 
 	const cqt = new CQT(sampleRate, minFrequency, numBins, binsPerOctave);
 	const buffer = new Float64Array(samples);

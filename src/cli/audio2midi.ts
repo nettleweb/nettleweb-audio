@@ -121,7 +121,10 @@ Options:
 	if (buffer == null)
 		return 1;
 
-	return (await checkWriteOutputFile(output || fallbackOutputFile("mid"), cmd, nwa.seq2midi(nwa.audio2midi(nwa.wav2samples(buffer), {
+	const samples = nwa.wav2samples(buffer);
+	nwa.normalize(samples.samples, { maxAmplitude: 1.0 });
+
+	return (await checkWriteOutputFile(output || fallbackOutputFile("mid"), cmd, nwa.seq2midi(nwa.audio2midi(samples, {
 		tuning: tuning,
 		numBins: numBins,
 		hopSize: hopSize,
