@@ -1,18 +1,31 @@
 import nwa from "@nettleweb/audio";
-import { checkInputFile, checkOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, readFile, version, writeFile } from "./clinit.js";
+import { checkReadInputFile, checkWriteOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, version } from "./clinit.js";
+
+const enum Parse {
+	None,
+	gain,
+	tone,
+	tuning,
+	attack,
+	release,
+	normalize,
+	wavFormat,
+	sampleRate
+}
 
 export default async function midi2audio(cmd: string, args: string[]): Promise<number> {
-	let parse = 0;
-	let input = "";
-	let output = "";
+	let parse: Parse = 0;
+	let input: string = "";
+	let output: string = "";
 
-	let gain = 0.1;
-	let tone = "sine";
-	let tuning = 440;
-	let attack = 0.01;
-	let release = 0.02;
-	let normalize = 0;
-	let sampleRate = 48000;
+	let gain: number | nul;
+	let tone: string | nul;
+	let tuning: number | nul;
+	let attack: number | nul;
+	let release: number | nul;
+	let normalize: number | nul;
+	let wavFormat: string | nul;
+	let sampleRate: number | nul;
 
 	for (const arg of args) {
 		if (arg[0] === "-") {
@@ -25,12 +38,13 @@ Usage:
 	midi2audio [OPTION...] <input-file> <output-file>
 
 Options:
-	--gain				The base gain for each note in the MIDI file. (Default: 0.1)
+	--gain				The base gain for each note in the MIDI file. (Default: 0.08)
 	--tone				The tone used for synthesize the audio. (Default: sine)
 	--tuning			The tuning frequency, in hertz, of the A4 note. (Default: 440.0)
-	--attack			The attack time, in seconds for each note (Default: 0.01)
-	--release			The release time, in seconds for each note. (Default: 0.02)
-	--normalize			Normalize the output audio to a given peak amplitude.
+	--attack			The attack time, in seconds for each note (Default: 0.001)
+	--release			The release time, in seconds for each note. (Default: 0.01)
+	--normalize			Normalize the output audio to the given peak amplitude. (Default: 0.8)
+	--wav-format		Specify the sampling format for the WAV output. (Default: float32)
 	--sample-rate		The sample rate for the output audio file. (Default: 48000)
 
 	--help		Show this help message and exit.
@@ -40,109 +54,161 @@ Options:
 					await version();
 					return 0;
 				case "gain":
-					parse = 1;
+					parse = Parse.gain;
 					break;
 				case "tone":
-					parse = 2;
+					parse = Parse.tone;
 					break;
 				case "tuning":
-					parse = 3;
+					parse = Parse.tuning;
 					break;
 				case "attack":
-					parse = 4;
+					parse = Parse.attack;
 					break;
 				case "release":
-					parse = 5;
+					parse = Parse.release;
 					break;
 				case "normalize":
-					normalize = 0.8; // default when not value is set
-					parse = 7;
+					parse = Parse.normalize;
+					break;
+				case "wav-format":
+					parse = Parse.wavFormat;
 					break;
 				case "sample-rate":
-					parse = 6;
+					parse = Parse.sampleRate;
 					break;
 				default:
 					return await invalidOpt(cmd, op);
 			}
 		} else {
 			switch (parse) {
-				case 1:
-					gain = Math.max(Math.min(parseFloat(arg) || 0, 1), 0);
-					parse = 0;
+				case Parse.gain:
+					gain = parseFloat(arg);
+					parse = Parse.None;
 					break;
-				case 2:
-					switch (tone = arg) {
-						case "sine":
-						case "square":
-						case "sawtooth":
-						case "triangle":
-						case "piano":
-							parse = 0;
-							break;
-						default:
-							await println("Unknown tone: " + arg, cmd, true);
-							return 1;
-					}
+				case Parse.tone:
+					tone = arg;
+					parse = Parse.None;
 					break;
-				case 3:
-					tuning = Math.max(Math.min(parseFloat(arg) || 0, 1000), 100);
-					parse = 0;
+				case Parse.tuning:
+					tuning = parseFloat(arg);
+					parse = Parse.None;
 					break;
-				case 4:
-					attack = Math.max(Math.min(parseFloat(arg) || 0, 1), 0);
-					parse = 0;
+				case Parse.attack:
+					attack = parseFloat(arg);
+					parse = Parse.None;
 					break;
-				case 5:
-					release = Math.max(Math.min(parseFloat(arg) || 0, 1), 0);
-					parse = 0;
+				case Parse.release:
+					release = parseFloat(arg);
+					parse = Parse.None;
 					break;
-				case 7:
-					normalize = Math.max(Math.min(parseFloat(arg) || 0, 1), 0);
-					parse = 0;
+				case Parse.normalize:
+					normalize = parseFloat(arg);
+					parse = Parse.None;
 					break;
-				case 6:
-					sampleRate = Math.max(Math.min(parseInt(arg, 10) || 0, 384000), 8000);
-					parse = 0;
+				case Parse.wavFormat:
+					wavFormat = arg;
+					parse = Parse.None;
+					break;
+				case Parse.sampleRate:
+					sampleRate = parseInt(arg, 10);
+					parse = Parse.None;
 					break;
 				default:
-					if (input === "") {
+					if (input === "")
 						input = arg;
-						continue;
-					}
-					if (output === "") {
+					else if (output === "")
 						output = arg;
-						continue;
-					}
+					else
+						return await invalidArgs(cmd);
 
-					return await invalidArgs(cmd);
+					break;
 			}
 		}
 	}
 
-	{
-		const code = await checkInputFile(input, cmd);
-		if (code !== 0)
-			return code;
-	}
-	{
-		const code = await checkOutputFile(output ||= fallbackOutputFile("wav"), cmd);
-		if (code !== 0)
-			return code;
+	let synth: nwa.ToneSynthesizer;
+	let audioFormat: number;
+	let bitsPerSample: number;
+
+	switch (tone ||= "sine") {
+		case "sine":
+			synth = new nwa.SineSynthesizer();
+			break;
+		case "square":
+			synth = new nwa.SquareSynthesizer();
+			break;
+		case "sawtooth":
+			synth = new nwa.SawtoothSynthesizer();
+			break;
+		case "triangle":
+			synth = new nwa.TriangleSynthesizer();
+			break;
+		case "piano":
+			synth = new nwa.PianoSynthesizer();
+			break;
+		default:
+			await println("Unsupported tone: " + tone);
+			return 1;
 	}
 
-	let audio = nwa.midi2audio(nwa.midi2seq(await readFile(input)), {
-		gain: gain,
-		tone: tone,
-		tunine: tuning,
-		attack: attack,
-		release: release,
-		sampleRate: sampleRate
+	switch (wavFormat ||= "float32") {
+		case "pcm8":
+			bitsPerSample = 8;
+			audioFormat = 1;
+			break;
+		case "pcm16":
+			bitsPerSample = 16;
+			audioFormat = 1;
+			break;
+		case "pcm24":
+			bitsPerSample = 24;
+			audioFormat = 1;
+			break;
+		case "pcm32":
+			bitsPerSample = 32;
+			audioFormat = 1;
+			break;
+		case "float32":
+			bitsPerSample = 32;
+			audioFormat = 3;
+			break;
+		case "float64":
+			bitsPerSample = 64;
+			audioFormat = 3;
+			break;
+		default:
+			await println("Unsupport WAV format: " + wavFormat);
+			return 1;
+	}
+
+	if (gain != null)
+		synth.gain = gain;
+	if (tuning != null)
+		synth.tuning = tuning;
+	if (attack != null)
+		synth.attack = attack;
+	if (release != null)
+		synth.release = release;
+	if (sampleRate != null)
+		synth.sampleRate = sampleRate;
+
+	const buffer = await checkReadInputFile(input, cmd);
+	if (buffer == null)
+		return 1;
+
+	const samples = nwa.midi2audio(nwa.midi2seq(buffer), {
+		synth: synth,
+		progressCallback: (time) => {
+			console.log("Processed (sec): " + time.toFixed(2));
+		}
 	});
 
-	if (normalize > 0)
-		audio = nwa.normalize(audio, { maxAmplitude: normalize });
+	if (normalize != null)
+		nwa.normalize(samples.samples, { maxAmplitude: normalize });
 
-	await writeFile(output, nwa.samples2wav(audio));
-
-	return 0;
+	return (await checkWriteOutputFile(output || fallbackOutputFile("wav"), cmd, nwa.samples2wav(samples, {
+		audioFormat: audioFormat,
+		bitsPerSample: bitsPerSample
+	}))) ? 0 : 1;
 }

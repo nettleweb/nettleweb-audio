@@ -1,18 +1,29 @@
 import nwa from "@nettleweb/audio";
-import { checkInputFile, checkOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, readFile, version, writeFile } from "./clinit.js";
+import { checkReadInputFile, checkWriteOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, version } from "./clinit.js";
+
+const enum Parse {
+	None,
+	tuning,
+	numBins,
+	hopSize,
+	frameSize,
+	minFrequency,
+	binsPerOctave,
+	magnitudeThreshold
+}
 
 export default async function audio2midi(cmd: string, args: string[]): Promise<number> {
-	let parse = 0;
-	let input = "";
-	let output = "";
+	let parse: Parse = Parse.None;
+	let input: string = "";
+	let output: string = "";
 
-	let tuning = 440;
-	let numBins = 84;
-	let hopSize = 1024;
-	let frameSize = 4096;
-	let minFrequency = 27.5;
-	let binsPerOctave = 12;
-	let magnitudeThreshold = 10;
+	let tuning: number | nul;
+	let numBins: number | nul;
+	let hopSize: number | nul;
+	let frameSize: number | nul;
+	let minFrequency: number | nul;
+	let binsPerOctave: number | nul;
+	let magnitudeThreshold: number | nul;
 
 	for (const arg of args) {
 		if (arg[0] === "-") {
@@ -40,90 +51,77 @@ Options:
 					await version();
 					return 0;
 				case "tuning":
-					parse = 1;
+					parse = Parse.tuning;
 					break;
 				case "num-bins":
-					parse = 2;
+					parse = Parse.numBins;
 					break;
 				case "hop-size":
-					parse = 3;
+					parse = Parse.hopSize;
 					break;
 				case "frame-size":
-					parse = 4;
+					parse = Parse.frameSize;
 					break;
 				case "min-frequency":
-					parse = 5;
+					parse = Parse.minFrequency;
 					break;
 				case "bins-per-octave":
-					parse = 6;
+					parse = Parse.binsPerOctave;
 					break;
 				case "magnitude-threshold":
-					parse = 7;
+					parse = Parse.magnitudeThreshold;
 					break;
 				default:
 					return await invalidOpt(cmd, op);
 			}
 		} else {
 			switch (parse) {
-				case 1:
-					tuning = Math.max(Math.min(parseFloat(arg) || 0, 1000), 100);
-					parse = 0;
+				case Parse.tuning:
+					tuning = parseFloat(arg);
+					parse = Parse.None;
 					break;
-				case 2:
+				case Parse.numBins:
 					numBins = parseInt(arg, 10);
-					parse = 0;
+					parse = Parse.None;
 					break;
-				case 3:
+				case Parse.hopSize:
 					hopSize = parseInt(arg, 10);
-					parse = 0;
+					parse = Parse.None;
 					break;
-				case 4:
+				case Parse.frameSize:
 					frameSize = parseInt(arg, 10);
-					parse = 0;
+					parse = Parse.None;
 					break;
-				case 5:
+				case Parse.minFrequency:
 					minFrequency = parseFloat(arg);
-					parse = 0;
+					parse = Parse.None;
 					break;
-				case 6:
+				case Parse.binsPerOctave:
 					binsPerOctave = parseInt(arg, 10);
-					parse = 0;
+					parse = Parse.None;
 					break;
-				case 7:
+				case Parse.magnitudeThreshold:
 					magnitudeThreshold = parseFloat(arg);
-					parse = 0;
+					parse = Parse.None;
 					break;
 				default:
-					if (input === "") {
+					if (input === "")
 						input = arg;
-						continue;
-					}
-					if (output === "") {
+					else if (output === "")
 						output = arg;
-						continue;
-					}
+					else
+						return await invalidArgs(cmd);
 
-					return await invalidArgs(cmd);
+					break;
 			}
 		}
 	}
 
-	{
-		const code = await checkInputFile(input, cmd);
-		if (code !== 0)
-			return code;
-	}
-	{
-		const code = await checkOutputFile(output ||= fallbackOutputFile("mid"), cmd);
-		if (code !== 0)
-			return code;
-	}
+	const buffer = await checkReadInputFile(input, cmd);
+	if (buffer == null)
+		return 1;
 
-	let audio = nwa.wav2samples(await readFile(input));
-	if (audio.audioFormat !== 1)
-		audio = nwa.resample(audio);
-
-	await writeFile(output, nwa.seq2midi(nwa.audio2midi(audio, {
+	return (await checkWriteOutputFile(output || fallbackOutputFile("mid"), cmd, nwa.seq2midi(nwa.audio2midi(nwa.wav2samples(buffer), {
 		tuning: tuning,
 		numBins: numBins,
 		hopSize: hopSize,
@@ -132,10 +130,8 @@ Options:
 		binsPerOctave: binsPerOctave,
 		magnitudeThreshold: magnitudeThreshold,
 
-		progressCallback: (t, m) => {
-			console.log(`Processed up to ${t.toFixed(2)} s. Current max mag: ${m.toFixed(2)}`)
+		progressCallback: (time, mag) => {
+			console.log("Processed (sec): " + time.toFixed(2) + ", Current Maximum Magnitude: " + mag);
 		}
-	})));
-
-	return 0;
+	})))) ? 0 : 1;
 }

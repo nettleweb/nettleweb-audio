@@ -2,7 +2,7 @@
 baseDir=$(dirname $(realpath -s $0))/..
 
 cd $baseDir
-rm -rf cli
+rm -rf out/cli
 set -e
 
 if ! [ -e node_modules ]; then

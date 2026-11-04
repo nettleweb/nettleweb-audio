@@ -1,7 +1,6 @@
 import fs from "fs";
 import Path from "path";
 import process from "process";
-import NettleWeb from "@nettleweb/core";
 const { env, argv: args, exit, stdin, stdout, stderr } = process;
 const cmd = Path.basename(args.splice(0, 2)[1]);
 env["LANG"] = "C.UTF-8";
@@ -9,9 +8,6 @@ env["LC_ALL"] = "C.UTF-8";
 stdin.setEncoding("utf-8");
 stdout.setDefaultEncoding("utf-8");
 stderr.setDefaultEncoding("utf-8");
-const packageJson = Path.join(Path.dirname(import.meta.dirname), "package.json");
-export var NTON = NettleWeb.NTON;
-export var ASCII = NettleWeb.ASCII;
 export function println(text, cmd, err) {
     if (cmd != null && text.length > 0)
         text = cmd + ": " + text;
@@ -25,7 +21,8 @@ export function println(text, cmd, err) {
     });
 }
 export async function version() {
-    await println("nwaudio v" + JSON.parse(ASCII.decode(await readFile(packageJson))).version + " (Node.js " + process.version + ")");
+    const json = await fs.promises.readFile(Path.join(Path.dirname(Path.dirname(import.meta.dirname)), "package.json"), { encoding: "utf-8" });
+    await println("nwaudio v" + JSON.parse(json).version + " (Node.js " + process.version + ")");
 }
 export async function invalidOpt(cmd, arg) {
     await println("Invalid option: -" + arg + "\nTry '" + cmd + " --help' for more information.", cmd, true);
@@ -35,47 +32,45 @@ export async function invalidArgs(cmd) {
     await println("Invalid arguments.\n Try '" + cmd + " --help' for more information.", cmd, true);
     return 1;
 }
-export async function readFile(path) {
-    const fd = await fs.promises.open(path, "r", 0o600);
-    const buf = await fd.readFile();
-    await fd.close();
-    return buf;
-}
-export async function writeFile(path, data) {
-    const fd = await fs.promises.open(path, "w", 0o600);
-    await fd.writeFile(data);
-    await fd.close();
-}
-export async function checkInputFile(path, cmd) {
+export async function checkReadInputFile(path, cmd) {
     if (path.length < 1) {
-        await println("Input file not specified.", cmd);
-        return 1;
+        await println("Input file not specified.", cmd, true);
+        return null;
     }
     if (!fs.existsSync(path)) {
         await println("Input file does not exist: " + path, cmd, true);
-        return 1;
+        return null;
     }
-    if (!fs.statSync(path, { bigint: true, throwIfNoEntry: true }).isFile()) {
-        await println("Input file is not a regular file: " + path, cmd, true);
-        return 1;
+    try {
+        return await fs.promises.readFile(path);
     }
-    return 0;
+    catch (err) {
+        await println("Failed to read input file.", cmd, true);
+        return null;
+    }
 }
-export async function checkOutputFile(path, cmd) {
+export async function checkWriteOutputFile(path, cmd, buf) {
     if (fs.existsSync(path)) {
         await println("Output file already exists: " + path, cmd, true);
-        return 1;
+        return false;
     }
     try {
         await fs.promises.mkdir(Path.dirname(Path.resolve(path)), {
             mode: 0o700,
             recursive: true
         });
-        return 0;
     }
     catch (err) {
         await println("Failed to create directory for the output file.", cmd, true);
-        return 1;
+        return false;
+    }
+    try {
+        await fs.promises.writeFile(path, buf, { mode: 0o600, flush: true });
+        return true;
+    }
+    catch (err) {
+        await println("Failed to write output file.", cmd, true);
+        return false;
     }
 }
 export function fallbackOutputFile(ext) {

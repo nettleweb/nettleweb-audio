@@ -1,12 +1,19 @@
 import nwa from "@nettleweb/audio";
-import { checkInputFile, checkOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, readFile, version, writeFile } from "./clinit.js";
+import { checkReadInputFile, checkWriteOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, version } from "./clinit.js";
+
+const enum Parse {
+	None,
+	wavFormat,
+	maxAmplitude
+}
 
 export default async function normalize(cmd: string, args: string[]): Promise<number> {
-	let parse = 0;
+	let parse = Parse.None;
 	let input = "";
 	let output = "";
 
-	let maxAmplitude = 0.8;
+	let wavFormat: string | nul;
+	let maxAmplitude: number | nul;
 
 	for (const arg of args) {
 		if (arg[0] === "-") {
@@ -19,7 +26,8 @@ Usage:
 	normalize [OPTION...] <input-file> <output-file>
 
 Options:
-	--max-amplitude		The peak amplitude to normalize the audio into.
+	--max-amplitude		The peak amplitude, must be between 0.0 and 1.0 (Default: 0.8)
+	--wav-format		Specify the sampling format for the WAV output. (Default: float32)
 
 	--help		Show this help message and exit.
 	--version	Show version information and exit.`);
@@ -27,43 +35,75 @@ Options:
 				case "version":
 					await version();
 					return 0;
+				case "wav-format":
+					parse = Parse.wavFormat;
+					break;
 				case "max-amplitude":
-					parse = 1;
+					parse = Parse.maxAmplitude;
 					break;
 				default:
 					return await invalidOpt(cmd, op);
 			}
-		} else if (parse === 1) {
-			maxAmplitude = Math.max(Math.min(parseFloat(arg) || 0, 1), 0);
-			parse = 0;
+		} else if (parse === Parse.wavFormat) {
+			wavFormat = arg;
+			parse = Parse.None;
+		} else if (parse === Parse.maxAmplitude) {
+			maxAmplitude = parseFloat(arg);
+			parse = Parse.None;
 		} else {
-			if (input === "") {
+			if (input === "")
 				input = arg;
-				continue;
-			}
-			if (output === "") {
+			else if (output === "")
 				output = arg;
-				continue;
-			}
-
-			return await invalidArgs(cmd);
+			else
+				return await invalidArgs(cmd);
 		}
 	}
 
-	{
-		const code = await checkInputFile(input, cmd);
-		if (code !== 0)
-			return code;
-	}
-	{
-		const code = await checkOutputFile(output ||= fallbackOutputFile("wav"), cmd);
-		if (code !== 0)
-			return code;
+	let audioFormat: number;
+	let bitsPerSample: number;
+
+	switch (wavFormat ||= "float32") {
+		case "pcm8":
+			bitsPerSample = 8;
+			audioFormat = 1;
+			break;
+		case "pcm16":
+			bitsPerSample = 16;
+			audioFormat = 1;
+			break;
+		case "pcm24":
+			bitsPerSample = 24;
+			audioFormat = 1;
+			break;
+		case "pcm32":
+			bitsPerSample = 32;
+			audioFormat = 1;
+			break;
+		case "float32":
+			bitsPerSample = 32;
+			audioFormat = 3;
+			break;
+		case "float64":
+			bitsPerSample = 64;
+			audioFormat = 3;
+			break;
+		default:
+			await println("Unsupport WAV format: " + wavFormat);
+			return 1;
 	}
 
-	await writeFile(output, nwa.samples2wav(nwa.normalize(nwa.wav2samples(await readFile(input)), {
+	const buffer = await checkReadInputFile(input, cmd);
+	if (buffer == null)
+		return 1;
+
+	const samples = nwa.wav2samples(buffer);
+	nwa.normalize(samples.samples, {
 		maxAmplitude: maxAmplitude
-	})));
+	});
 
-	return 0;
+	return (await checkWriteOutputFile(output || fallbackOutputFile("wav"), cmd, nwa.samples2wav(samples, {
+		audioFormat: audioFormat,
+		bitsPerSample: bitsPerSample
+	}))) ? 0 : 1;
 }

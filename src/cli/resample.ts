@@ -1,15 +1,21 @@
 import nwa from "@nettleweb/audio";
-import { checkInputFile, checkOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, readFile, version, writeFile } from "./clinit.js";
+import { checkReadInputFile, checkWriteOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, version } from "./clinit.js";
+
+const enum Parse {
+	None,
+	channels,
+	wavFormat,
+	sampleRate
+}
 
 export default async function resample(cmd: string, args: string[]): Promise<number> {
 	let parse = 0;
 	let input = "";
 	let output = "";
 
-	let float = false;
-	let channels = 1;
-	let sampleRate = 48000;
-	let bitsPerSample = 16;
+	let channels: number | nul;
+	let wavFormat: string | nul;
+	let sampleRate: number | nul;
 
 	for (const arg of args) {
 		if (arg[0] === "-") {
@@ -22,10 +28,9 @@ Usage:
 	resample [OPTION...] <input-file> <output-file>
 
 Options:
-	--float				Output WAV file in float instead of PCM format.
 	--channels			The number of channels in the output file. (Default: 1)
+	--wav-format		The sampling format for the output file. (Default: float32)
 	--sample-rate		The sample rate for the output file. (Default: 48000)
-	--bits-per-sample	The bit depth of the output file. (Default: 16)
 
 	--help		Show this help message and exit.
 	--version	Show version information and exit.`);
@@ -33,77 +38,87 @@ Options:
 				case "version":
 					await version();
 					return 0;
-				case "float":
-					float = true;
-					break;
 				case "channels":
-					parse = 1;
+					parse = Parse.channels;
+					break;
+				case "wav-format":
+					parse = Parse.wavFormat;
 					break;
 				case "sample-rate":
-					parse = 2;
-					break;
-				case "bits-per-sample":
-					parse = 3;
+					parse = Parse.sampleRate;
 					break;
 				default:
 					return await invalidOpt(cmd, op);
 			}
 		} else {
 			switch (parse) {
-				case 1:
-					channels = Math.max(Math.min(parseInt(arg, 10) || 0, 65535), 1);
-					parse = 0;
+				case Parse.channels:
+					channels = parseInt(arg, 10);
+					parse = Parse.None;
 					break;
-				case 2:
-					sampleRate = Math.max(Math.min(parseInt(arg, 10) || 0, 384000), 8000);
-					parse = 0;
+				case Parse.wavFormat:
+					wavFormat = arg;
+					parse = Parse.None;
 					break;
-				case 3:
-					switch (bitsPerSample = parseInt(arg, 10)) {
-						case 8:
-						case 16:
-						case 24:
-						case 32:
-						case 64:
-							parse = 0;
-							break;
-						default:
-							await println("Unsupported bit depth: " + bitsPerSample, cmd, true);
-							return 1;
-					}
+				case Parse.sampleRate:
+					sampleRate = parseInt(arg, 10);
+					parse = Parse.None;
 					break;
 				default:
-					if (input === "") {
+					if (input === "")
 						input = arg;
-						continue;
-					}
-					if (output === "") {
+					else if (output === "")
 						output = arg;
-						continue;
-					}
+					else
+						return await invalidArgs(cmd);
 
-					return await invalidArgs(cmd);
+					break;
 			}
 		}
 	}
 
-	{
-		const code = await checkInputFile(input, cmd);
-		if (code !== 0)
-			return code;
-	}
-	{
-		const code = await checkOutputFile(output ||= fallbackOutputFile("wav"), cmd);
-		if (code !== 0)
-			return code;
+	let audioFormat: number;
+	let bitsPerSample: number;
+
+	switch (wavFormat ||= "float32") {
+		case "pcm8":
+			bitsPerSample = 8;
+			audioFormat = 1;
+			break;
+		case "pcm16":
+			bitsPerSample = 16;
+			audioFormat = 1;
+			break;
+		case "pcm24":
+			bitsPerSample = 24;
+			audioFormat = 1;
+			break;
+		case "pcm32":
+			bitsPerSample = 32;
+			audioFormat = 1;
+			break;
+		case "float32":
+			bitsPerSample = 32;
+			audioFormat = 3;
+			break;
+		case "float64":
+			bitsPerSample = 64;
+			audioFormat = 3;
+			break;
+		default:
+			await println("Unsupport WAV format: " + wavFormat);
+			return 1;
 	}
 
-	await writeFile(output, nwa.samples2wav(nwa.resample(nwa.wav2samples(await readFile(input)), {
-		float: float,
+	const buffer = await checkReadInputFile(input, cmd);
+	if (buffer == null)
+		return 1;
+
+	return (await checkWriteOutputFile(output || fallbackOutputFile("wav"), cmd, nwa.samples2wav(nwa.resample(nwa.wav2samples(buffer), {
 		outputChannels: channels,
-		outputSampleRate: sampleRate,
-		outputBitsPerSample: bitsPerSample
-	})));
-
-	return 0;
+		outputSampleRate: sampleRate
+	}), {
+		audioFormat: audioFormat,
+		bitsPerSample: bitsPerSample
+	}))) ? 0 : 1;
 }

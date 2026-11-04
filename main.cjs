@@ -1,1 +1,1 @@
-module.exports = require("./out/main.js").default;
+module.exports = require("./out/core/main.js").default;

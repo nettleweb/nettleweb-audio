@@ -5,7 +5,7 @@
 		"target": "ES2022",
 		"module": "Node16",
 		"strict": true,
-		"outDir": "../../out/",
+		"outDir": "../../out/core/",
 		"allowJs": false,
 		"checkJs": false,
 		"sourceMap": false,

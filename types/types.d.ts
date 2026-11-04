@@ -324,7 +324,7 @@ declare global {
 			readonly prototype: TriangleSynthesizer;
 		};
 
-		export interface PianoSynthesizer {
+		export interface PianoSynthesizer extends ToneSynthesizer {
 		}
 		export const PianoSynthesizer: {
 			new(): PianoSynthesizer;
