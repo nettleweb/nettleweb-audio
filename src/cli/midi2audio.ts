@@ -42,7 +42,7 @@ Options:
 	--tone				The tone used for synthesize the audio. (Default: sine)
 	--tuning			The tuning frequency, in hertz, of the A4 note. (Default: 440.0)
 	--attack			The attack time, in seconds for each note (Default: 0.001)
-	--release			The release time, in seconds for each note. (Default: 0.01)
+	--release			The release time, in seconds for each note. (Default: 0.003)
 	--normalize			Normalize the output audio to the given peak amplitude. (Default: 0.8)
 	--wav-format		Specify the sampling format for the WAV output. (Default: float32)
 	--sample-rate		The sample rate for the output audio file. (Default: 48000)

@@ -267,11 +267,11 @@ declare global {
 			 */
 			tuning: number;
 			/**
-			 * @default 0.02
+			 * @default 0.001
 			 */
 			attack: number;
 			/**
-			 * @default 0.05
+			 * @default 0.003
 			 */
 			release: number;
 			/**

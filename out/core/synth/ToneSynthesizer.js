@@ -3,7 +3,7 @@ export default class ToneSynthesizer extends NettleWeb.Null {
     gain = 0.08;
     tuning = 440;
     attack = 0.001;
-    release = 0.01;
+    release = 0.003;
     sampleRate = 48000;
     __waveform(phase) {
         return Math.sin(2 * Math.PI * phase);

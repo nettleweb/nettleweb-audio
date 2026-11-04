@@ -43,7 +43,7 @@ Author: ChatGPT (pure JS)
 */
 export default class PianoSynthesizer extends ToneSynthesizer implements nwa.PianoSynthesizer {
 	attack = 0.0007;
-	release = 0.12;
+	release = 0.3;
 
 	synth<T extends nwa.Samples>(samples: T, pitch: number, velocity?: number | nul, duration?: number | nul): T {
 		const { gain, sampleRate } = this;

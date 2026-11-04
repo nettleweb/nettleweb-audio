@@ -114,7 +114,7 @@ Options:
         binsPerOctave: binsPerOctave,
         magnitudeThreshold: magnitudeThreshold,
         progressCallback: (time, mag) => {
-            console.log("Processed (sec): " + time + ", Current Maximum Magnitude: " + mag);
+            console.log("Processed (sec): " + time.toFixed(2) + ", Current Maximum Magnitude: " + mag);
         }
     })))) ? 0 : 1;
 }

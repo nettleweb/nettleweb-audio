@@ -3,8 +3,8 @@ import NettleWeb from "@nettleweb/core";
 export default class ToneSynthesizer extends NettleWeb.Null implements nwa.ToneSynthesizer {
 	gain: number = 0.08;
 	tuning: number = 440;
-	attack: number = 0.02;
-	release: number = 0.05;
+	attack: number = 0.001;
+	release: number = 0.003;
 	sampleRate: number = 48000;
 
 	__waveform(phase: number): number {

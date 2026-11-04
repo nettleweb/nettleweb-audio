@@ -38,7 +38,7 @@ Author: ChatGPT (pure JS)
 */
 export default class PianoSynthesizer extends ToneSynthesizer {
     attack = 0.0007;
-    release = 0.01;
+    release = 0.3;
     synth(samples, pitch, velocity, duration) {
         const { gain, sampleRate } = this;
         const f0 = this.tuning * Math.pow(2, (pitch - 69) / 12);
