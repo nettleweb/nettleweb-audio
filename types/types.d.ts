@@ -3,7 +3,7 @@
 import NettleWeb from "@nettleweb/core";
 
 declare global {
-	export module NettleWeb.Audio {
+	export namespace NettleWeb.Audio {
 		/**
 		 * An array-like object representing raw floating point audio samples, can be an instance of
 		 * `Float32Array`, `Float64Array` or a plain `Array` of numbers.

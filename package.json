@@ -41,12 +41,12 @@
 		"url": "git+https://github.com/nettleweb/nettleweb-audio.git"
 	},
 	"dependencies": {
-		"@nettleweb/audio": "link:",
-		"@nettleweb/core": "^0.3.1"
+		"@nettleweb/audio": "link:.",
+		"@nettleweb/core": "^0.4.0"
 	},
 	"devDependencies": {
-		"@types/node": "^22.15.29",
-		"typescript": "^5.8.3"
+		"@types/node": "^26.6.6",
+		"typescript": "^7.0.2"
 	},
 	"scripts": {
 		"build": "./scripts/build.sh",
