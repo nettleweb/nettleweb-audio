@@ -290,6 +290,14 @@ declare global {
 			 * length of the input samples.
 			 */
 			synth<T extends Samples>(samples: T, pitch: number, velocity?: number | nul, duration?: number | nul): T;
+
+			// realtime synth functions -- testing
+			noteOn(pitch: number, velocity?: number | nul): void;
+			noteOff(pitch: number): void;
+			allNoteOff(): void;
+			_process<T extends Samples>(samples: T): T;
+			_waveform(t: number): number;
+			_smoothstep(t: number): number;
 		}
 		export const ToneSynthesizer: {
 			new(): ToneSynthesizer;
