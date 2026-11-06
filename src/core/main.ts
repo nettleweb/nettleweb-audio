@@ -16,15 +16,20 @@ import SineSynthesizer from "./synth/SineSynthesizer.js";
 import SawtoothSynthesizer from "./synth/SawtoothSynthesizer.js";
 import TriangleSynthesizer from "./synth/TriangleSynthesizer.js";
 import SquareSynthesizer from "./synth/SquareSynthesizer.js";
-import PianoSynthesizer from "./synth/PianoSynthesizer.js";
+import { defineProperties, freeze, symToString } from "@nettleweb/core/intrinsics";
+import midi2events from "./midi/midi2events.js";
+import events2midi from "./midi/events2midi.js";
 
-const module: typeof NettleWeb.Audio = {
+const module: _NullProto<typeof NettleWeb.Audio> = {
+	__proto__: null,
 	midi2seq: midi2seq,
 	seq2midi: seq2midi,
 	resample: resample,
 	normalize: normalize,
 	audio2midi: audio2midi,
 	midi2audio: midi2audio,
+	midi2events: midi2events,
+	events2midi: events2midi,
 	samples2wav: samples2wav,
 	wav2samples: wav2samples,
 	ToneSynthesizer: ToneSynthesizer,
@@ -32,19 +37,18 @@ const module: typeof NettleWeb.Audio = {
 	SquareSynthesizer: SquareSynthesizer,
 	SawtoothSynthesizer: SawtoothSynthesizer,
 	TriangleSynthesizer: TriangleSynthesizer,
-	PianoSynthesizer: PianoSynthesizer,
 	NoiseSynthesizer: NoiseSynthesizer,
 	PinkNoiseSynthesizer: PinkNoiseSynthesizer,
 	WhiteNoiseSynthesizer: WhiteNoiseSynthesizer,
 	BrownNoiseSynthesizer: BrownNoiseSynthesizer
 };
 
-NettleWeb.loadModule("audio", { Audio: module });
-const define = Object.defineProperty.bind(Object, module);
-const desc: PropertyDescriptor = {
-	writable: false,
-	enumerable: false,
-	configurable: false
-}; desc.value = module; define("default", desc); desc.value = true; define("__esModule", desc);
+NettleWeb.loadModule("audio", {
+	"Audio": defineProperties(module, {
+		"default": { value: module },
+		"__esModule": { value: true },
+		[symToString]: { value: "Audio" }
+	})
+});
 
-export default Object.freeze(Object.setPrototypeOf(module, null));
+export default freeze(module);

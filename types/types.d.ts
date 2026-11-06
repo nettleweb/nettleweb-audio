@@ -96,6 +96,7 @@ declare global {
 
 		/**
 		 * An object representation of a single MIDI note.
+		 * @deprecated - Use MIDIEvent instead
 		 */
 		export interface MIDINote {
 			/**
@@ -118,16 +119,50 @@ declare global {
 		}
 
 		/**
+		 * An object representing a MIDI event.
+		 */
+		export interface MIDIEvent {
+			/**
+			 * MIDI note number, 0-127
+			 */
+			pitch: number;
+			/**
+			 * A boolean flag indicating note on/off.
+			 */
+			noteOn: boolean;
+			/**
+			 * Note velocity, 0 to 127
+			 */
+			velocity: number;
+			/**
+			 * Time difference from the previous event, in seconds.
+			 */
+			deltaTime: number;
+		}
+
+		/**
 		 * Decode a MIDI file buffer into a sequence. Currently this function only supports decoding
 		 * notes. Other metadata such as tempos, time signatures are ignored.
 		 * @param data the binary data of a MIDI file
+		 * @deprecated Use midi2events
 		 */
 		export function midi2seq(data: Buffer): MIDINote[];
 		/**
 		 * Encode a MIDI sequence into a binary MIDI buffer.
 		 * @param seq the MIDI notes to be encoded
+		 * @deprecated Use events2midi
 		 */
 		export function seq2midi(seq: MIDINote[]): Buffer;
+
+		/**
+		 * Decode a MIDI file buffer into an array of MIDI events. Only note on/off events are
+		 * recorded, other events are discarded.
+		 */
+		export function midi2events(data: Buffer): MIDIEvent[];
+		/**
+		 * Encode an array of MIDI events into a MIDI file buffer.
+		 */
+		export function events2midi(data: MIDIEvent[]): Buffer;
 
 		/**
 		 * Available options for `resample`.
@@ -255,48 +290,65 @@ declare global {
 		 * Note: This function is for testing only. It does not supported advanced synthesizing
 		 * techniques such as soundfonts or predefined models.
 		 */
-		export function midi2audio(midi: MIDINote[], options?: MIDI2AudioOptions | nul): RawAudio;
+		export function midi2audio(midi: MIDIEvent[], options?: MIDI2AudioOptions | nul): RawAudio;
 
+		/**
+		 * Tool for converting MIDI notes into raw audio samples
+		 */
 		export interface ToneSynthesizer {
 			/**
+			 * The amplitude multipler for individual notes.
 			 * @default 0.08
 			 */
 			gain: number;
 			/**
+			 * Frequency of the A4 note, other notes will be tuned based on this value.
 			 * @default 440
 			 */
 			tuning: number;
 			/**
+			 * Attack time for each note in seconds.
 			 * @default 0.001
 			 */
 			attack: number;
 			/**
+			 * Release time for each note in seconds.
 			 * @default 0.003
 			 */
 			release: number;
 			/**
+			 * Sample rate for raw audio samples output.
 			 * @default 48000
 			 */
 			sampleRate: number;
-			/**
-			 * Synthesize the tone onto the input sample array, and return the modified sample array.
-			 * This method by default adds the synthesized samples on top of the original samples.
-			 * If you need clean synthesized samples, you need to zero the array or create a new
-			 * one before passing to this function.
-			 * @param samples The input samples in float array.
-			 * @param pitch The MIDI note number.
-			 * @param velocity The MIDI velocity attribute. When not set, it defaults to 80.
-			 * @param duration The duration in seconds. When not set, it is determined from the
-			 * length of the input samples.
-			 */
-			synth<T extends Samples>(samples: T, pitch: number, velocity?: number | nul, duration?: number | nul): T;
 
-			// realtime synth functions -- testing
+			/**
+			 * Mark a note at the given pitch as active with an optional velocity.
+			 */
 			noteOn(pitch: number, velocity?: number | nul): void;
+			/**
+			 * Mark a note at the given pitch as inactive.
+			 */
 			noteOff(pitch: number): void;
-			allNoteOff(): void;
+			/**
+			 * Mark all active notes as inactive.
+			 * @param force When true, notes will be deleted instead of set to the 'release' state,
+			 * useful when resetting the synthesizer.
+			 */
+			allNoteOff(force?: boolean | nul): void;
+			/**
+			 * Synthesize all active notes to the float32 samples array provided, and return the
+			 * modified array.
+			 */
 			_process<T extends Samples>(samples: T): T;
+			/**
+			 * The waveform function for the tone. May be overriden by subclasses.
+			 */
 			_waveform(t: number): number;
+			/**
+			 * The smoothstep function for the attacking and releasing phase. May be overriden by
+			 * subclasses.
+			 */
 			_smoothstep(t: number): number;
 		}
 		export const ToneSynthesizer: {
@@ -304,6 +356,9 @@ declare global {
 			readonly prototype: ToneSynthesizer;
 		};
 
+		/**
+		 * A tone synthesizer with sine waveform.
+		 */
 		export interface SineSynthesizer extends ToneSynthesizer {
 		}
 		export const SineSynthesizer: {
@@ -311,6 +366,9 @@ declare global {
 			readonly prototype: SineSynthesizer;
 		};
 
+		/**
+		 * A tone synthesizer with square waveform.
+		 */
 		export interface SquareSynthesizer extends ToneSynthesizer {
 		}
 		export const SquareSynthesizer: {
@@ -318,6 +376,9 @@ declare global {
 			readonly prototype: SquareSynthesizer;
 		};
 
+		/**
+		 * A tone synthesizer with sawtooth waveform.
+		 */
 		export interface SawtoothSynthesizer extends ToneSynthesizer {
 		}
 		export const SawtoothSynthesizer: {
@@ -325,6 +386,9 @@ declare global {
 			readonly prototype: SawtoothSynthesizer;
 		};
 
+		/**
+		 * A tone synthesizer with triangle waveform.
+		 */
 		export interface TriangleSynthesizer extends ToneSynthesizer {
 		}
 		export const TriangleSynthesizer: {
@@ -332,33 +396,23 @@ declare global {
 			readonly prototype: TriangleSynthesizer;
 		};
 
-		export interface PianoSynthesizer extends ToneSynthesizer {
-		}
-		export const PianoSynthesizer: {
-			new(): PianoSynthesizer;
-			readonly prototype: PianoSynthesizer;
-		};
-
+		/**
+		 * Tool for generating random noise samples.
+		 */
 		export interface NoiseSynthesizer {
 			/**
+			 * The amplitude multipler for output samples.
+			 * @default 0.8
+			 */
+			gain: number;
+			/**
 			 * The random number generator used by the synthesizer.
-			 * @default [[Math.random]]
 			 */
 			random: Random;
 			/**
-			 * The amplitude multiplier to be used for the output samples. Can be set to any values
-			 * within the range [-1, 1].
-			 * @default 1.0
+			 * Synthesize onto the float32 sample array, and return the modified sample array.
 			 */
-			amplitude: number;
-			/**
-			 * Synthesize onto the input sample array, and return the modified sample array.
-			 * @param samples The input samples in float array.
-			 * @param override Set to `true` to zero the input sample data before processing. When
-			 * this is set to `false` (by default), the synthesized samples will be added on top of
-			 * the original samples.
-			 */
-			synth<T extends Samples>(samples: T, override?: boolean | nul): T;
+			synth<T extends Samples>(samples: T): T;
 			/**
 			 * Reset the synthesizer to its initial state.
 			 */

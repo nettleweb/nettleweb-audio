@@ -176,7 +176,7 @@ Options:
     const buffer = await checkReadInputFile(input, cmd);
     if (buffer == null)
         return 1;
-    const samples = nwa.midi2audio(nwa.midi2seq(buffer), {
+    const samples = nwa.midi2audio(nwa.midi2events(buffer), {
         synth: synth,
         progressCallback: (time) => {
             console.log("Processed (sec): " + time.toFixed(2));

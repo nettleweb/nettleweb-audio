@@ -4,21 +4,15 @@ const dummyRandom = new NettleWeb.Random();
 dummyRandom.rand = Math.random;
 
 export default class NoiseSynthesizer extends NettleWeb.Null implements nwa.NoiseSynthesizer {
+	gain: number = 0.8;
 	random: NettleWeb.Random = dummyRandom;
-	amplitude: number = 1.0;
 
-	synth<T extends nwa.Samples>(samples: T, override?: boolean | nul): T {
+	synth<T extends nwa.Samples>(samples: T): T {
+		const { gain, random } = this;
 		const length = samples.length;
-		const rand = this.random;
-		const amp = this.amplitude;
 
-		for (let i = 0; i < length; i++) {
-			const sample = amp * (rand.rand() * 2 - 1);
-			if (override)
-				samples[i] = sample;
-			else
-				samples[i] += sample;
-		}
+		for (let i = 0; i < length; i++)
+			samples[i] += gain * (random.rand() * 2 - 1);
 
 		return samples;
 	}

@@ -91,8 +91,14 @@ export default class ToneSynthesizer extends NettleWeb.Null implements nwa.ToneS
 		}
 	}
 
-	allNoteOff() {
-		for (const voice of this.#voices.values()) {
+	allNoteOff(force?: boolean | nul) {
+		const voices = this.#voices;
+		if (force) {
+			voices.clear();
+			return;
+		}
+
+		for (const voice of voices.values()) {
 			voice.state = VoiceState.release;
 			voice.releaseProgress = 1 - voice.attackProgress;
 		}

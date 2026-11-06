@@ -60,8 +60,13 @@ export default class ToneSynthesizer extends NettleWeb.Null {
             voice.releaseProgress = 1 - voice.attackProgress; // smooth release while attacking
         }
     }
-    allNoteOff() {
-        for (const voice of this.#voices.values()) {
+    allNoteOff(force) {
+        const voices = this.#voices;
+        if (force) {
+            voices.clear();
+            return;
+        }
+        for (const voice of voices.values()) {
             voice.state = 2 /* VoiceState.release */;
             voice.releaseProgress = 1 - voice.attackProgress;
         }
