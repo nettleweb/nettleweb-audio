@@ -6,11 +6,11 @@
 	"homepage": "https://github.com/nettleweb/nettleweb-audio",
 	"description": "A simple, lightweight raw audio and MIDI processing library written in pure JavaScript.",
 	"bin": {
-		"nwaudio": "bin.js",
-		"resample": "bin.js",
-		"normalize": "bin.js",
-		"audio2midi": "bin.js",
-		"midi2audio": "bin.js"
+		"nwaudio": "./dist/cli/main.js",
+		"resample": "./dist/cli/main.js",
+		"normalize": "./dist/cli/main.js",
+		"audio2midi": "./dist/cli/main.js",
+		"midi2audio": "./dist/cli/main.js"
 	},
 	"main": "./dist/core/main.js",
 	"type": "module",
