@@ -2,7 +2,7 @@
 	"name": "@nettleweb/audio",
 	"author": "NettleWeb Development Team <support@nettleweb.com> (https://nettleweb.com/)",
 	"license": "MIT",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"homepage": "https://github.com/nettleweb/nettleweb-audio",
 	"description": "A simple, lightweight raw audio and MIDI processing library written in pure JavaScript.",
 	"bin": {
