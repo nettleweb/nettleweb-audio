@@ -1,13 +1,11 @@
-#!/bin/bash
-baseDir=$(dirname $(realpath -s $0))/..
-
-cd $baseDir
-rm -rf out/core
+#!/bin/sh
+cd $(dirname $(realpath -s $0))
+rm -rf ../dist/core/
 set -e
 
-if ! [ -e node_modules ]; then
+if ! [ -d ../node_modules/ ]; then
 	npm update -g
 	npm install
 fi
 
-cd $baseDir/src/core && tsc
+tsc -p ../src/core/tsconfig.json

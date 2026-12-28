@@ -1,13 +1,11 @@
-#!/bin/bash
-baseDir=$(dirname $(realpath -s $0))/..
-
-cd $baseDir
-rm -rf out/cli
+#!/bin/sh
+cd $(dirname $(realpath -s $0))
+rm -rf ../dist/cli/
 set -e
 
-if ! [ -e node_modules ]; then
+if ! [ -d ../node_modules/ ]; then
 	npm update -g
 	npm install
 fi
 
-cd $baseDir/src/cli && tsc
+tsc -p ../src/cli/tsconfig.json

@@ -1,25 +1,28 @@
 {
 	"compilerOptions": {
-		"lib": ["ES2022"],
-		"types": ["node"],
+		"lib": ["ES2020"],
+		"types": ["node", "../../types/types.d.ts"],
 		"target": "ES2022",
 		"module": "Node16",
 		"strict": true,
-		"outDir": "../../out/cli/",
+		"outDir": "../../dist/cli/",
 		"allowJs": false,
 		"checkJs": false,
 		"sourceMap": false,
-		"alwaysStrict": true,
+		"declaration": false,
+		"isolatedModules": true,
 		"moduleResolution": "Node16",
 		"strictNullChecks": true,
-		"resolveJsonModule": true,
 		"strictBindCallApply": true,
 		"strictFunctionTypes": true,
 		"strictPropertyInitialization": true,
+		"rewriteRelativeImportExtensions": true,
 		"forceConsistentCasingInFileNames": true
 	},
-	"compileOnSave": true,
+	"include": ["."],
 	"buildOptions": {
+		"force": true,
 		"verbose": true
-	}
+	},
+	"compileOnSave": true
 }

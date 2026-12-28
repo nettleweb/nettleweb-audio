@@ -12,21 +12,18 @@
 		"audio2midi": "bin.js",
 		"midi2audio": "bin.js"
 	},
-	"main": "main.cjs",
+	"main": "./dist/core/main.js",
 	"type": "module",
 	"types": "./types/types.d.ts",
 	"files": [
-		"/cli/",
-		"/out/",
-		"/types/",
-		"main.js",
-		"package.json"
+		"/dist/",
+		"/types/"
 	],
 	"module": "main.js",
 	"exports": {
 		"types": "./types/types.d.ts",
-		"import": "./main.js",
-		"require": "./main.cjs"
+		"import": "./dist/core/main.js",
+		"require": "./dist/core/main.js"
 	},
 	"bugs": {
 		"url": "https://github.com/nettleweb/nettleweb-audio/issues",
@@ -42,11 +39,11 @@
 	},
 	"dependencies": {
 		"@nettleweb/audio": "link:.",
-		"@nettleweb/core": "^0.4.0"
+		"@nettleweb/core": "^0.4.4"
 	},
 	"devDependencies": {
-		"@types/node": "^26.6.6",
-		"typescript": "^7.0.2"
+		"@types/node": "^26.6.12",
+		"typescript": "^7.1.2"
 	},
 	"scripts": {
 		"build": "./scripts/build.sh",
