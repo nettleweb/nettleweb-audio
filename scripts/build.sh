@@ -1,6 +1,6 @@
 #!/bin/sh
 cd $(dirname $(realpath -s $0))
-rm -rf ../dist/core/
+rm -rf ../dist/
 set -e
 
 if ! [ -d ../node_modules/ ]; then
@@ -8,4 +8,4 @@ if ! [ -d ../node_modules/ ]; then
 	npm install
 fi
 
-tsc -p ../src/core/tsconfig.json
+tsc -p ../src/tsconfig.json
