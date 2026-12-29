@@ -1,5 +1,6 @@
 /dist/
 /bun.lock
 /node_modules/
+/test_samples/
 /pnpm-lock.yaml
 /package-lock.json

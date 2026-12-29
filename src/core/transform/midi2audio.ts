@@ -1,4 +1,4 @@
-import SineSynthesizer from "../synth/SineSynthesizer.js";
+import SineSynthesizer from "../synth/tone/SineSynthesizer.js";
 
 const dummySynth = new SineSynthesizer();
 

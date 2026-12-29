@@ -1,11 +1,8 @@
 import NettleWeb from "@nettleweb/core";
 
-const dummyRandom = new NettleWeb.Random();
-dummyRandom.rand = Math.random;
-
 export default class NoiseSynthesizer extends NettleWeb.Null implements nwa.NoiseSynthesizer {
 	gain: number = 0.8;
-	random: NettleWeb.Random = dummyRandom;
+	random: NettleWeb.Random = new NettleWeb.Random();
 
 	synth<T extends nwa.Samples>(samples: T): T {
 		const { gain, random } = this;
