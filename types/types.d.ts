@@ -321,6 +321,11 @@ declare global {
 			 * @default 48000
 			 */
 			sampleRate: number;
+			/**
+			 * Maximum number of simultaneous active voices.
+			 * @default 48
+			 */
+			maxVoices: number;
 
 			/**
 			 * Mark a note at the given pitch as active with an optional velocity.
@@ -377,13 +382,7 @@ declare global {
 		 * coupled double-decay partials, unison detuning, felt hammer excitation, damper
 		 * release modeling, and soundboard body resonance.
 		 */
-		export class PianoSynthesizer extends ToneSynthesizer {
-			/**
-			 * Maximum number of simultaneous active voices.
-			 * @default 48
-			 */
-			maxVoices: number;
-		}
+		export class PianoSynthesizer extends ToneSynthesizer { }
 
 		/**
 		 * Tool for generating random noise samples.

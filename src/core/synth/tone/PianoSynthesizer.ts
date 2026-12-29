@@ -1,75 +1,20 @@
-import ToneSynthesizer from "./ToneSynthesizer.js";
+import ToneSynthesizer, { ToneVoice, VoiceState } from "./ToneSynthesizer.js";
 
 const TWO_PI = 2 * Math.PI;
 const LN_1000 = 6.907755278982137; // ln(1000) for T60 -> decay rate conversion
 const MAX_PARTIALS = 28;
-const DEFAULT_MAX_VOICES = 48;
 const DEFAULT_RELEASE = 0.22;
 const DEFAULT_ATTACK = 0.0025;
-const MIX_CHUNK_SIZE = 1024;
+const RETRIGGER_FADE_SEC = 0.012;
 
 // Hadamard FDN base delay lengths (seconds) — mutually prime at 44.1 / 48 kHz
 const FDN_BASE_DELAYS = [0.029729, 0.037104, 0.041896, 0.053271];
 
-const enum VoiceState {
-	attack,
-	sustain,
-	release
-}
-
-interface PianoVoice {
-	pitch: number;
-	state: VoiceState;
-	age: number;
-	velocityGain: number;
-	baseAmp: number;
-	retriggerFade: number; // 1 = normal, <1 = fading out after same-pitch retrigger
-	retriggerFadeStep: number;
-
-	// Attack envelope (smooth raised-cosine / smoothstep)
-	attackProgress: number;
-	attackStep: number;
-
-	// Release metadata
-	releaseScale: number;
-	isDampered: boolean;
-	releaseTime: number;
-	maxReleaseTime: number;
-
-	// Partial bank layout:
-	//   [0, dualCount)         -> fast + slow coupled beating modes
-	//   [dualCount, totalCount)-> single damped mode
-	totalCount: number;
-	dualCount: number;
-
-	// Flat typed arrays for cache-friendly, branchless inner loop
-	rF: Float64Array;
-	iF: Float64Array;
-	crF: Float64Array;
-	ciF: Float64Array;
-	rS: Float64Array;
-	iS: Float64Array;
-	crS: Float64Array;
-	ciS: Float64Array;
-	omega: Float64Array; // angular freq rad/sample (fast mode) for damper recompute
-	omegaS: Float64Array; // angular freq rad/sample (slow mode) for damper recompute
-	alphaF: Float64Array; // decay rate (1/sec) fast mode
-	alphaS: Float64Array; // decay rate (1/sec) slow mode
-
-	// Hammer felt thump / subtle action noise burst
-	noiseAmp: number;
-	noiseDecay: number;
-	noiseLp1: number;
-	noiseLp2: number;
-	noiseDcPrev: number;
-	noiseDcOut: number;
-	noiseCut: number;
-	noiseRng: number;
-
-	// Approximate RMS/peak tracker for cheap silent-voice reaping
-	blockPeak: number;
-	releasePeak: number;
-}
+// Reusable scratch buffers to keep PianoVoice.init() allocation-free
+const tmpAmps = new Float64Array(MAX_PARTIALS);
+const tmpFreqs = new Float64Array(MAX_PARTIALS);
+const tmpDualIdx = new Int32Array(MAX_PARTIALS);
+const tmpSingleIdx = new Int32Array(MAX_PARTIALS);
 
 function clamp(x: number, min: number, max: number): number {
 	return x < min ? min : x > max ? max : x;
@@ -155,158 +100,53 @@ function maxDualPartialsForPitch(pitch: number): number {
 	return 3;
 }
 
-export default class PianoSynthesizer extends ToneSynthesizer implements nwa.PianoSynthesizer {
-	attack: number = DEFAULT_ATTACK;
-	release: number = DEFAULT_RELEASE;
-	maxVoices: number = DEFAULT_MAX_VOICES;
+/**
+ * Physics-based piano voice modeling stiff-string inharmonicity, coupled
+ * fast/slow double-decay partials with unison beating, felt hammer strike
+ * noise, and pitch-dependent felt damper release.
+ */
+export class PianoVoice extends ToneVoice {
+	// Release metadata
+	isDampered: boolean = true;
+	releaseTime: number = 0;
+	maxReleaseTime: number = 1.5;
 
-	readonly #voices: PianoVoice[] = [];
-	readonly #voicePool: PianoVoice[] = [];
-	#voiceCounter: number = 0;
+	// Partial bank layout:
+	//   [0, dualCount)          -> fast + slow coupled beating modes
+	//   [dualCount, totalCount) -> single damped mode
+	totalCount: number = 0;
+	dualCount: number = 0;
 
-	// Global output bus state (runs once per sample regardless of polyphony)
-	#busSampleRate: number = 0;
-	#bodyLpCoeff: number = 0;
-	#bodyLp1: number = 0;
-	#bodyLp2: number = 0;
+	// Flat typed arrays for cache-friendly, branchless inner loop
+	readonly rF: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly iF: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly crF: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly ciF: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly rS: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly iS: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly crS: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly ciS: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly omega: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly omegaS: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly alphaF: Float64Array = new Float64Array(MAX_PARTIALS);
+	readonly alphaS: Float64Array = new Float64Array(MAX_PARTIALS);
 
-	// 4-line Hadamard Feedback Delay Network (FDN) for subtle soundboard/room warmth
-	#fdnBuf0: Float32Array = new Float32Array(0);
-	#fdnBuf1: Float32Array = new Float32Array(0);
-	#fdnBuf2: Float32Array = new Float32Array(0);
-	#fdnBuf3: Float32Array = new Float32Array(0);
-	#fdnIdx0: number = 0;
-	#fdnIdx1: number = 0;
-	#fdnIdx2: number = 0;
-	#fdnIdx3: number = 0;
-	#fdnLp0: number = 0;
-	#fdnLp1: number = 0;
-	#fdnLp2: number = 0;
-	#fdnLp3: number = 0;
-	#fdnFeedback: number = 0.72;
-	#fdnDamp: number = 0.52;
-	#fdnWet: number = 0.14;
-	#fdnEnergy: number = 0;
-	readonly #mixBuf: Float32Array = new Float32Array(MIX_CHUNK_SIZE);
+	// Hammer felt thump / subtle action noise burst
+	noiseAmp: number = 0;
+	noiseDecay: number = 0.99;
+	noiseLp1: number = 0;
+	noiseLp2: number = 0;
+	noiseDcPrev: number = 0;
+	noiseDcOut: number = 0;
+	noiseCut: number = 0.1;
+	noiseRng: number = 1;
 
-	constructor() {
-		super();
-		this.#ensureBus(this.sampleRate);
-	}
-
-	#ensureBus(sampleRate: number): void {
-		if (this.#busSampleRate === sampleRate && this.#fdnBuf0.length > 0)
-			return;
-
-		this.#busSampleRate = sampleRate;
-
-		// Gentle 2-pole low-pass polish around 7.5 kHz to keep tone warm while preserving air/sparkle
-		const fc = Math.min(7500, sampleRate * 0.42);
-		this.#bodyLpCoeff = 1 - Math.exp(-TWO_PI * fc / sampleRate);
-
-		// Allocate mutually-prime FDN delay lines
-		const l0 = Math.max(64, Math.round(FDN_BASE_DELAYS[0] * sampleRate) | 1);
-		const l1 = Math.max(64, Math.round(FDN_BASE_DELAYS[1] * sampleRate) | 1);
-		const l2 = Math.max(64, Math.round(FDN_BASE_DELAYS[2] * sampleRate) | 1);
-		const l3 = Math.max(64, Math.round(FDN_BASE_DELAYS[3] * sampleRate) | 1);
-
-		this.#fdnBuf0 = new Float32Array(l0);
-		this.#fdnBuf1 = new Float32Array(l1);
-		this.#fdnBuf2 = new Float32Array(l2);
-		this.#fdnBuf3 = new Float32Array(l3);
-		this.#fdnIdx0 = 0;
-		this.#fdnIdx1 = 0;
-		this.#fdnIdx2 = 0;
-		this.#fdnIdx3 = 0;
-		this.#fdnLp0 = 0;
-		this.#fdnLp1 = 0;
-		this.#fdnLp2 = 0;
-		this.#fdnLp3 = 0;
-		this.#fdnEnergy = 0;
-		this.#bodyLp1 = 0;
-		this.#bodyLp2 = 0;
-
-		// Feedback & damping tuned for subtle ~0.85s hall/soundboard warmth
-		const avgDelay = 0.0405;
-		this.#fdnFeedback = Math.pow(0.001, avgDelay / 0.85);
-		this.#fdnDamp = Math.exp(-TWO_PI * 2600 / sampleRate);
-	}
-
-	#resetBus(): void {
-		this.#bodyLp1 = 0;
-		this.#bodyLp2 = 0;
-		this.#fdnBuf0.fill(0);
-		this.#fdnBuf1.fill(0);
-		this.#fdnBuf2.fill(0);
-		this.#fdnBuf3.fill(0);
-		this.#fdnIdx0 = 0;
-		this.#fdnIdx1 = 0;
-		this.#fdnIdx2 = 0;
-		this.#fdnIdx3 = 0;
-		this.#fdnLp0 = 0;
-		this.#fdnLp1 = 0;
-		this.#fdnLp2 = 0;
-		this.#fdnLp3 = 0;
-		this.#fdnEnergy = 0;
-	}
-
-	#acquireVoice(): PianoVoice {
-		const pooled = this.#voicePool.pop();
-		if (pooled != null)
-			return pooled;
-
-		return {
-			pitch: 60,
-			state: VoiceState.attack,
-			age: 0,
-			velocityGain: 1,
-			baseAmp: 1,
-			retriggerFade: 1,
-			retriggerFadeStep: 0,
-			attackProgress: 0,
-			attackStep: 1,
-			releaseScale: 1,
-			isDampered: true,
-			releaseTime: 0,
-			maxReleaseTime: 1,
-			totalCount: 0,
-			dualCount: 0,
-			rF: new Float64Array(MAX_PARTIALS),
-			iF: new Float64Array(MAX_PARTIALS),
-			crF: new Float64Array(MAX_PARTIALS),
-			ciF: new Float64Array(MAX_PARTIALS),
-			rS: new Float64Array(MAX_PARTIALS),
-			iS: new Float64Array(MAX_PARTIALS),
-			crS: new Float64Array(MAX_PARTIALS),
-			ciS: new Float64Array(MAX_PARTIALS),
-			omega: new Float64Array(MAX_PARTIALS),
-			omegaS: new Float64Array(MAX_PARTIALS),
-			alphaF: new Float64Array(MAX_PARTIALS),
-			alphaS: new Float64Array(MAX_PARTIALS),
-			noiseAmp: 0,
-			noiseDecay: 0.99,
-			noiseLp1: 0,
-			noiseLp2: 0,
-			noiseDcPrev: 0,
-			noiseDcOut: 0,
-			noiseCut: 0.1,
-			noiseRng: 1,
-			blockPeak: 0,
-			releasePeak: 1
-		};
-	}
-
-	#recycleVoice(voice: PianoVoice): void {
-		if (this.#voicePool.length < DEFAULT_MAX_VOICES)
-			this.#voicePool.push(voice);
-	}
-
-	#initVoice(voice: PianoVoice, pitch: number, velocity: number, sampleRate: number, useGain: number): void {
+	override init(synth: ToneSynthesizer, pitch: number, velocity: number, sampleRate: number, age: number): void {
 		const vNorm = clamp(velocity / 127, 0.02, 1);
 		const pitchClamped = clamp(pitch, 0, 127);
 
 		// Base equal-temperament frequency with subtle Railsback stretch tuning
-		const fEq = this.tuning * Math.pow(2, (pitchClamped - 69) / 12);
+		const fEq = synth.tuning * Math.pow(2, (pitchClamped - 69) / 12);
 		const f0 = fEq * Math.pow(2, stretchCents(pitchClamped) / 1200);
 		const B = inharmonicityB(pitchClamped);
 		const invBaseNorm = 1 / Math.sqrt(1 + B);
@@ -315,10 +155,10 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 		// Calibrated so gain=0.08 matches reference soundfont loudness without heavy limiting
 		const velCurve = Math.pow(vNorm, 1.85);
 		const regGain = 1.0 + 0.16 * clamp((60 - pitchClamped) / 40, -0.35, 1.0);
-		const velocityGain = useGain * 2.85 * velCurve * regGain;
+		const velocityGain = synth.gain * 2.85 * velCurve * regGain;
 
 		// Pitch- & velocity-dependent attack time (finite hammer-string contact time)
-		const baseAttack = Math.max(0.0008, this.attack);
+		const baseAttack = Math.max(0.0008, synth.attack);
 		const pitchAtkScale = clamp(1.35 - (pitchClamped - 40) * 0.012, 0.65, 1.6);
 		const velAtkScale = 1.25 - 0.55 * vNorm;
 		const attackSec = clamp(baseAttack * pitchAtkScale * velAtkScale, 0.0008, 0.018);
@@ -355,11 +195,9 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 		const hardFreqLimit = Math.min(nyquistLimit, 2000 + f0 * 6.5 + vNorm * 7200);
 
 		const invSr = 1 / sampleRate;
-		const { rF, iF, crF, ciF, rS, iS, crS, ciS, omega, omegaS, alphaF, alphaS } = voice;
+		const { rF, iF, crF, ciF, rS, iS, crS, ciS, omega, omegaS, alphaF, alphaS } = this;
 
-		// Pass 1: compute raw partial amplitudes
-		const amps = new Float64Array(maxPartials);
-		const freqs = new Float64Array(maxPartials);
+		// Pass 1: compute raw partial amplitudes into reusable scratch buffers
 		let count = 0;
 		let sumEnergy = 0;
 		let maxRaw = 0;
@@ -384,8 +222,8 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 			const jitter = 1 + 0.1 * hash2(pitchClamped, k);
 
 			const amp = comb * slope * hammerLp * sb * jitter;
-			amps[count] = amp;
-			freqs[count] = fk;
+			tmpAmps[count] = amp;
+			tmpFreqs[count] = fk;
 			sumEnergy += amp * amp;
 			if (amp > maxRaw)
 				maxRaw = amp;
@@ -396,28 +234,27 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 		const rmsNorm = sumEnergy > 1e-12 ? 1 / Math.sqrt(sumEnergy) : 1;
 		const cutoffAmp = maxRaw * 0.0022; // skip partials below -53 dB
 
-		// Pass 2: pack surviving partials into dual-mode and single-mode sections
-		const dualIdx: number[] = [];
-		const singleIdx: number[] = [];
+		// Pass 2: partition surviving partials into dual-mode and single-mode sections
+		let dualCount = 0;
+		let singleCount = 0;
 		for (let n = 0; n < count; n++) {
-			if (amps[n] < cutoffAmp)
+			if (tmpAmps[n] < cutoffAmp)
 				continue;
 			const k = n + 1;
-			if (k <= maxDual && amps[n] >= maxRaw * 0.07)
-				dualIdx.push(n);
+			if (k <= maxDual && tmpAmps[n] >= maxRaw * 0.07)
+				tmpDualIdx[dualCount++] = n;
 			else
-				singleIdx.push(n);
+				tmpSingleIdx[singleCount++] = n;
 		}
 
-		const dualCount = dualIdx.length;
-		const totalCount = dualCount + singleIdx.length;
+		const totalCount = dualCount + singleCount;
 
-		let outIdx = 0;
-		for (let d = 0; d < dualCount + singleIdx.length; d++) {
-			const n = d < dualCount ? dualIdx[d] : singleIdx[d - dualCount];
+		for (let outIdx = 0; outIdx < totalCount; outIdx++) {
+			const isDual = outIdx < dualCount;
+			const n = isDual ? tmpDualIdx[outIdx] : tmpSingleIdx[outIdx - dualCount];
 			const k = n + 1;
-			const fk = freqs[n];
-			const amp = amps[n] * rmsNorm;
+			const fk = tmpFreqs[n];
+			const amp = tmpAmps[n] * rmsNorm;
 			const w = TWO_PI * fk * invSr;
 
 			// Frequency- & harmonic-dependent damping (higher partials decay faster)
@@ -432,7 +269,7 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 			// Slight phase offset keeps attack natural without artificial laser spike
 			const phiF = hash2(pitchClamped + 19, k) * 0.28;
 
-			if (d < dualCount) {
+			if (isDual) {
 				// Split into fast vertical polarization mode + slow beating horizontal/unison mode
 				const slowShare = clamp(slowShareBase + 0.08 * Math.exp(-(k - 1) * 0.35), 0.28, 0.56);
 				const fastShare = 1 - slowShare;
@@ -476,66 +313,66 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 				crS[outIdx] = 0;
 				ciS[outIdx] = 0;
 			}
-
-			outIdx++;
 		}
 
 		// Hammer felt thump / subtle mechanical strike transient
 		const noiseFreq = clamp(320 + f0 * 0.48 + vNorm * 950, 250, 2400);
 		const noiseTau = clamp(0.011 - (pitchClamped - 36) * 0.00009, 0.004, 0.013);
-		voice.noiseAmp = 0.20 * Math.pow(vNorm, 0.65); // velocityGain already applies vNorm^1.85
-		voice.noiseDecay = Math.exp(-invSr / noiseTau);
-		voice.noiseCut = 1 - Math.exp(-TWO_PI * noiseFreq * invSr);
-		voice.noiseLp1 = 0;
-		voice.noiseLp2 = 0;
-		voice.noiseDcPrev = 0;
-		voice.noiseDcOut = 0;
-		voice.noiseRng = ((pitchClamped + 1) * 2654435761 ^ (velocity + 7) * 40503 ^ (this.#voiceCounter + 1) * 2246822519) | 0;
-		if (voice.noiseRng === 0)
-			voice.noiseRng = 123456789;
+		this.noiseAmp = 0.20 * Math.pow(vNorm, 0.65); // velocityGain already applies vNorm^1.85
+		this.noiseDecay = Math.exp(-invSr / noiseTau);
+		this.noiseCut = 1 - Math.exp(-TWO_PI * noiseFreq * invSr);
+		this.noiseLp1 = 0;
+		this.noiseLp2 = 0;
+		this.noiseDcPrev = 0;
+		this.noiseDcOut = 0;
+		this.noiseRng = ((pitchClamped + 1) * 2654435761 ^ (velocity + 7) * 40503 ^ age * 2246822519) | 0;
+		if (this.noiseRng === 0)
+			this.noiseRng = 123456789;
 
-		voice.pitch = pitchClamped;
-		voice.state = VoiceState.attack;
-		voice.age = ++this.#voiceCounter;
-		voice.velocityGain = velocityGain;
-		voice.baseAmp = velocityGain;
-		voice.retriggerFade = 1;
-		voice.retriggerFadeStep = 0;
-		voice.attackProgress = 0;
-		voice.attackStep = 1 / (attackSec * sampleRate);
-		voice.releaseScale = Math.max(0.05, this.release / DEFAULT_RELEASE);
-		voice.isDampered = pitchClamped <= 90; // Top ~1.5 octaves of a real piano have no dampers
-		voice.releaseTime = 0;
-		voice.maxReleaseTime = 1.5;
-		voice.totalCount = totalCount;
-		voice.dualCount = dualCount;
-		voice.blockPeak = 1;
-		voice.releasePeak = 1;
+		this.pitch = pitch;
+		this.state = VoiceState.attack;
+		this.age = age;
+		this.velocityGain = velocityGain;
+		this.baseAmp = velocityGain;
+		this.retriggerFade = 1;
+		this.retriggerFadeStep = 0;
+		this.attackProgress = 0;
+		this.attackStep = 1 / (attackSec * sampleRate);
+		this.releaseProgress = 0;
+		this.releaseStep = 0;
+		this.phase = 0;
+		this.phaseIncrement = 0;
+		this.isDampered = pitchClamped <= 90; // Top ~1.5 octaves of a real piano have no dampers
+		this.releaseTime = 0;
+		this.maxReleaseTime = 1.5;
+		this.totalCount = totalCount;
+		this.dualCount = dualCount;
+		this.blockPeak = 1;
 	}
 
-	#applyDamper(voice: PianoVoice, sampleRate: number): void {
-		if (voice.state === VoiceState.release)
+	override release(synth: ToneSynthesizer, sampleRate: number): void {
+		if (this.state === VoiceState.release)
 			return;
 
-		voice.state = VoiceState.release;
-		voice.releaseTime = 0;
+		this.state = VoiceState.release;
+		this.releaseTime = 0;
 
 		const invSr = 1 / sampleRate;
-		const relScale = Math.max(0.05, this.release / DEFAULT_RELEASE);
-		voice.releaseScale = relScale;
+		const relScale = Math.max(0.05, synth.release / DEFAULT_RELEASE);
 
 		// Notes above F#6 (MIDI 90) have no dampers on a real piano — they ring naturally
-		if (!voice.isDampered && this.release >= 0.08) {
-			voice.maxReleaseTime = 2.5;
+		if (!this.isDampered && synth.release >= 0.08) {
+			this.maxReleaseTime = 2.5;
 			return;
 		}
 
 		// Pitch-dependent felt damper time constant (bass rings slightly longer than treble)
-		const tauBase = relScale * clamp(0.068 * Math.pow(2, (56 - voice.pitch) / 42), 0.022, 0.145);
+		const pitchClamped = clamp(this.pitch, 0, 127);
+		const tauBase = relScale * clamp(0.068 * Math.pow(2, (56 - pitchClamped) / 42), 0.022, 0.145);
 		const invTauBase = 1 / tauBase;
-		voice.maxReleaseTime = Math.max(0.18, tauBase * 8.5);
+		this.maxReleaseTime = Math.max(0.18, tauBase * 8.5);
 
-		const { dualCount, totalCount, crF, ciF, crS, ciS, omega, omegaS, alphaF, alphaS } = voice;
+		const { dualCount, totalCount, crF, ciF, crS, ciS, omega, omegaS, alphaF, alphaS } = this;
 
 		for (let i = 0; i < totalCount; i++) {
 			// Higher partials are muted much faster by soft felt damper
@@ -558,110 +395,36 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 		}
 	}
 
-	#stealIfNeeded(maxVoices: number): void {
-		const voices = this.#voices;
-		while (voices.length >= maxVoices) {
-			// Prefer stealing the quietest releasing voice; otherwise the quietest oldest voice
-			let victimIdx = 0;
-			let bestScore = Infinity;
-
-			for (let i = 0; i < voices.length; i++) {
-				const v = voices[i];
-				const relBonus = v.state === VoiceState.release ? 0.08 : 1.0;
-				const score = v.blockPeak * v.baseAmp * relBonus;
-				if (score < bestScore) {
-					bestScore = score;
-					victimIdx = i;
-				}
-			}
-
-			const removed = voices[victimIdx];
-			voices.splice(victimIdx, 1);
-			this.#recycleVoice(removed);
-		}
-	}
-
-	override noteOn(pitch: number, velocity?: number | nul): void {
-		const sampleRate = this.sampleRate;
-		this.#ensureBus(sampleRate);
-
-		const vel = velocity == null ? 80 : velocity;
-		if (vel <= 0) {
-			this.noteOff(pitch);
-			return;
-		}
-
-		// Gracefully damp/crossfade any already-ringing voice on the exact same pitch
-		const voices = this.#voices;
-		const fadeStep = 1 / Math.max(1, 0.012 * sampleRate);
-		for (let i = 0; i < voices.length; i++) {
-			const v = voices[i];
-			if (v.pitch === pitch && v.retriggerFadeStep === 0) {
-				this.#applyDamper(v, sampleRate);
-				v.retriggerFadeStep = fadeStep;
-			}
-		}
-
-		this.#stealIfNeeded(Math.max(1, this.maxVoices));
-
-		const voice = this.#acquireVoice();
-		this.#initVoice(voice, pitch, vel, sampleRate, this.gain);
-		voices.push(voice);
-	}
-
-	override noteOff(pitch: number): void {
-		const voices = this.#voices;
-		const sampleRate = this.sampleRate;
-		for (let i = 0; i < voices.length; i++) {
-			const v = voices[i];
-			if (v.pitch === pitch && v.state !== VoiceState.release)
-				this.#applyDamper(v, sampleRate);
-		}
-	}
-
-	override allNoteOff(force?: boolean | nul): void {
-		const voices = this.#voices;
-		if (force) {
-			for (let i = 0; i < voices.length; i++)
-				this.#recycleVoice(voices[i]);
-			voices.length = 0;
-			this.#resetBus();
-			return;
-		}
-
-		const sampleRate = this.sampleRate;
-		for (let i = 0; i < voices.length; i++)
-			this.#applyDamper(voices[i], sampleRate);
-	}
-
-	#renderVoice(voice: PianoVoice, samples: nwa.Samples, length: number, sampleRate: number): boolean {
+	override render(synth: ToneSynthesizer, samples: nwa.Samples, offset: number, length: number, sampleRate: number): boolean {
 		const {
 			dualCount, totalCount,
 			rF, iF, crF, ciF,
 			rS, iS, crS, ciS
-		} = voice;
+		} = this;
 
-		const vGain = voice.velocityGain;
-		let state = voice.state;
-		let attackProgress = voice.attackProgress;
-		const attackStep = voice.attackStep;
-		let retriggerFade = voice.retriggerFade;
-		const retriggerFadeStep = voice.retriggerFadeStep;
-		let releaseTime = voice.releaseTime;
+		const vGain = this.velocityGain;
+		let state = this.state;
+		let attackProgress = this.attackProgress;
+		const attackStep = this.attackStep;
+		let retriggerFade = this.retriggerFade;
+		const retriggerFadeStep = this.retriggerFadeStep;
+		let releaseTime = this.releaseTime;
+		const maxReleaseTime = this.maxReleaseTime;
 		const invSr = 1 / sampleRate;
 
-		let noiseAmp = voice.noiseAmp;
-		const noiseDecay = voice.noiseDecay;
-		const noiseCut = voice.noiseCut;
-		let noiseLp1 = voice.noiseLp1;
-		let noiseLp2 = voice.noiseLp2;
-		let noiseDcPrev = voice.noiseDcPrev;
-		let noiseDcOut = voice.noiseDcOut;
-		let rng = voice.noiseRng;
+		let noiseAmp = this.noiseAmp;
+		const noiseDecay = this.noiseDecay;
+		const noiseCut = this.noiseCut;
+		let noiseLp1 = this.noiseLp1;
+		let noiseLp2 = this.noiseLp2;
+		let noiseDcPrev = this.noiseDcPrev;
+		let noiseDcOut = this.noiseDcOut;
+		let rng = this.noiseRng;
 
 		let blockPeak = 0;
+		const end = offset + length;
 
-		for (let s = 0; s < length; s++) {
+		for (let s = offset; s < end; s++) {
 			// Sum dual-mode coupled partials (fast vertical + slow beating horizontal/unison)
 			let sum = 0;
 			for (let k = 0; k < dualCount; k++) {
@@ -701,7 +464,7 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 				rng ^= rng << 13;
 				rng ^= rng >>> 17;
 				rng ^= rng << 5;
-				const white = (rng * 4.656612873077393e-10);
+				const white = rng * 4.656612873077393e-10;
 				noiseLp1 += noiseCut * (white - noiseLp1);
 				noiseLp2 += noiseCut * (noiseLp1 - noiseLp2);
 				// Gentle DC/sub-rumble block
@@ -721,14 +484,16 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 					state = VoiceState.sustain;
 					attackProgress = 1;
 				} else {
-					env = attackProgress * attackProgress * (3 - 2 * attackProgress);
+					env = synth._smoothstep(attackProgress);
 				}
 			} else if (state === VoiceState.release) {
 				releaseTime += invSr;
 				// Smooth tail fade near the end of maxReleaseTime to guarantee zero click
-				const remain = voice.maxReleaseTime - releaseTime;
+				const remain = maxReleaseTime - releaseTime;
 				if (remain <= 0) {
-					voice.state = state;
+					this.state = state;
+					this.releaseTime = releaseTime;
+					this.blockPeak = 0;
 					return false;
 				}
 				if (remain < 0.025)
@@ -737,8 +502,12 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 
 			if (retriggerFadeStep > 0) {
 				retriggerFade -= retriggerFadeStep;
-				if (retriggerFade <= 0)
+				if (retriggerFade <= 0) {
+					this.state = state;
+					this.retriggerFade = 0;
+					this.blockPeak = 0;
 					return false;
+				}
 				env *= retriggerFade;
 			}
 
@@ -749,17 +518,17 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 			samples[s] += out;
 		}
 
-		voice.state = state;
-		voice.attackProgress = attackProgress;
-		voice.retriggerFade = retriggerFade;
-		voice.releaseTime = releaseTime;
-		voice.noiseAmp = noiseAmp;
-		voice.noiseLp1 = noiseLp1;
-		voice.noiseLp2 = noiseLp2;
-		voice.noiseDcPrev = noiseDcPrev;
-		voice.noiseDcOut = noiseDcOut;
-		voice.noiseRng = rng;
-		voice.blockPeak = blockPeak;
+		this.state = state;
+		this.attackProgress = attackProgress;
+		this.retriggerFade = retriggerFade;
+		this.releaseTime = releaseTime;
+		this.noiseAmp = noiseAmp;
+		this.noiseLp1 = noiseLp1;
+		this.noiseLp2 = noiseLp2;
+		this.noiseDcPrev = noiseDcPrev;
+		this.noiseDcOut = noiseDcOut;
+		this.noiseRng = rng;
+		this.blockPeak = blockPeak;
 
 		// Reap voice once silent (< ~ -86 dB relative to unit or below 1.2e-5 absolute after attack)
 		if (state !== VoiceState.attack && blockPeak < 1.2e-5) {
@@ -782,8 +551,112 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 
 		return true;
 	}
+}
 
-	#processBus(samples: nwa.Samples, length: number): void {
+export default class PianoSynthesizer extends ToneSynthesizer implements nwa.PianoSynthesizer {
+	attack: number = DEFAULT_ATTACK;
+	release: number = DEFAULT_RELEASE;
+
+	protected override readonly _usesBus: boolean = true;
+
+	// Global output bus state (runs once per sample regardless of polyphony)
+	#busSampleRate: number = 0;
+	#bodyLpCoeff: number = 0;
+	#bodyLp1: number = 0;
+	#bodyLp2: number = 0;
+
+	// 4-line Hadamard Feedback Delay Network (FDN) for subtle soundboard/room warmth
+	#fdnBuf0: Float32Array = new Float32Array(0);
+	#fdnBuf1: Float32Array = new Float32Array(0);
+	#fdnBuf2: Float32Array = new Float32Array(0);
+	#fdnBuf3: Float32Array = new Float32Array(0);
+	#fdnIdx0: number = 0;
+	#fdnIdx1: number = 0;
+	#fdnIdx2: number = 0;
+	#fdnIdx3: number = 0;
+	#fdnLp0: number = 0;
+	#fdnLp1: number = 0;
+	#fdnLp2: number = 0;
+	#fdnLp3: number = 0;
+	#fdnFeedback: number = 0.72;
+	#fdnDamp: number = 0.52;
+	#fdnWet: number = 0.14;
+	#fdnEnergy: number = 0;
+
+	constructor() {
+		super();
+		this._prepareBus(this.sampleRate);
+	}
+
+	protected override _createVoice(): ToneVoice {
+		return new PianoVoice();
+	}
+
+	protected override _retriggerFadeDuration(): number {
+		return RETRIGGER_FADE_SEC;
+	}
+
+	protected override _prepareBus(sampleRate: number): void {
+		if (this.#busSampleRate === sampleRate && this.#fdnBuf0.length > 0)
+			return;
+
+		this.#busSampleRate = sampleRate;
+
+		// Gentle 2-pole low-pass polish around 7.5 kHz to keep tone warm while preserving air/sparkle
+		const fc = Math.min(7500, sampleRate * 0.42);
+		this.#bodyLpCoeff = 1 - Math.exp(-TWO_PI * fc / sampleRate);
+
+		// Allocate mutually-prime FDN delay lines
+		const l0 = Math.max(64, Math.round(FDN_BASE_DELAYS[0] * sampleRate) | 1);
+		const l1 = Math.max(64, Math.round(FDN_BASE_DELAYS[1] * sampleRate) | 1);
+		const l2 = Math.max(64, Math.round(FDN_BASE_DELAYS[2] * sampleRate) | 1);
+		const l3 = Math.max(64, Math.round(FDN_BASE_DELAYS[3] * sampleRate) | 1);
+
+		this.#fdnBuf0 = new Float32Array(l0);
+		this.#fdnBuf1 = new Float32Array(l1);
+		this.#fdnBuf2 = new Float32Array(l2);
+		this.#fdnBuf3 = new Float32Array(l3);
+		this.#fdnIdx0 = 0;
+		this.#fdnIdx1 = 0;
+		this.#fdnIdx2 = 0;
+		this.#fdnIdx3 = 0;
+		this.#fdnLp0 = 0;
+		this.#fdnLp1 = 0;
+		this.#fdnLp2 = 0;
+		this.#fdnLp3 = 0;
+		this.#fdnEnergy = 0;
+		this.#bodyLp1 = 0;
+		this.#bodyLp2 = 0;
+
+		// Feedback & damping tuned for subtle ~0.85s hall/soundboard warmth
+		const avgDelay = 0.0405;
+		this.#fdnFeedback = Math.pow(0.001, avgDelay / 0.85);
+		this.#fdnDamp = Math.exp(-TWO_PI * 2600 / sampleRate);
+	}
+
+	protected override _resetBus(): void {
+		this.#bodyLp1 = 0;
+		this.#bodyLp2 = 0;
+		this.#fdnBuf0.fill(0);
+		this.#fdnBuf1.fill(0);
+		this.#fdnBuf2.fill(0);
+		this.#fdnBuf3.fill(0);
+		this.#fdnIdx0 = 0;
+		this.#fdnIdx1 = 0;
+		this.#fdnIdx2 = 0;
+		this.#fdnIdx3 = 0;
+		this.#fdnLp0 = 0;
+		this.#fdnLp1 = 0;
+		this.#fdnLp2 = 0;
+		this.#fdnLp3 = 0;
+		this.#fdnEnergy = 0;
+	}
+
+	protected override _hasBusTail(): boolean {
+		return this.#fdnEnergy >= 1e-6;
+	}
+
+	protected override _processBus(samples: nwa.Samples, length: number): void {
 		const b0 = this.#fdnBuf0;
 		const b1 = this.#fdnBuf1;
 		const b2 = this.#fdnBuf2;
@@ -873,52 +746,5 @@ export default class PianoSynthesizer extends ToneSynthesizer implements nwa.Pia
 		this.#bodyLp1 = blp1;
 		this.#bodyLp2 = blp2;
 		this.#fdnEnergy = energy;
-	}
-
-	override _process<T extends nwa.Samples>(samples: T): T {
-		const length = samples.length;
-		if (length <= 0)
-			return samples;
-
-		const voices = this.#voices;
-		const sampleRate = this.sampleRate;
-		this.#ensureBus(sampleRate);
-
-		if (voices.length === 0 && this.#fdnEnergy < 1e-6)
-			return samples;
-
-		// Render in fixed L1-cache-friendly chunks so memory stays constant (4 KB)
-		// and finished voices are reaped promptly even on large render buffers.
-		const mix = this.#mixBuf;
-		let offset = 0;
-
-		while (offset < length) {
-			if (voices.length === 0 && this.#fdnEnergy < 1e-6)
-				break;
-
-			const chunk = Math.min(MIX_CHUNK_SIZE, length - offset);
-			const mixView = chunk === MIX_CHUNK_SIZE ? mix : mix.subarray(0, chunk);
-			mixView.fill(0);
-
-			let writeIdx = 0;
-			for (let i = 0; i < voices.length; i++) {
-				const voice = voices[i];
-				if (this.#renderVoice(voice, mixView, chunk, sampleRate)) {
-					voices[writeIdx++] = voice;
-				} else {
-					this.#recycleVoice(voice);
-				}
-			}
-			voices.length = writeIdx;
-
-			this.#processBus(mixView, chunk);
-
-			for (let i = 0; i < chunk; i++)
-				samples[offset + i] += mixView[i];
-
-			offset += chunk;
-		}
-
-		return samples;
 	}
 }
