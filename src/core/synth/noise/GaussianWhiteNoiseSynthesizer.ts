@@ -2,7 +2,7 @@ import { cos, log, PI, sin, sqrt } from "@nettleweb/core/intrinsics";
 import NoiseSynthesizer from "./NoiseSynthesizer.ts";
 
 export default class GaussianWhiteNoiseSynthesizer extends NoiseSynthesizer implements nwa.GaussianWhiteNoiseSynthesizer {
-	synth<T extends nwa.Samples>(samples: T): T {
+	override synth<T extends nwa.Samples>(samples: T): T {
 		const { gain, random } = this;
 		const length = samples.length;
 

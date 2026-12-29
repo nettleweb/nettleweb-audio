@@ -5,7 +5,7 @@ export default class FuzzNoiseSynthesizer extends NoiseSynthesizer implements nw
 	drive: number = 10;
 	threshold: number = 0.2;
 
-	synth<T extends nwa.Samples>(samples: T): T {
+	override synth<T extends nwa.Samples>(samples: T): T {
 		const { gain, drive, random, threshold } = this;
 		const length = samples.length;
 

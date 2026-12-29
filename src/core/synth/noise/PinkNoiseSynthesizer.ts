@@ -9,7 +9,7 @@ export default class PinkNoiseSynthesizer extends NoiseSynthesizer implements nw
 	#b5: number = 0;
 	#b6: number = 0;
 
-	synth<T extends nwa.Samples>(samples: T): T {
+	override synth<T extends nwa.Samples>(samples: T): T {
 		const { gain, random } = this;
 		const length = samples.length;
 
@@ -44,7 +44,7 @@ export default class PinkNoiseSynthesizer extends NoiseSynthesizer implements nw
 		return samples;
 	}
 
-	reset() {
+	override reset() {
 		this.#b0 = this.#b1 = this.#b2 = this.#b3 = this.#b4 = this.#b5 = this.#b6 = 0;
 	}
 }

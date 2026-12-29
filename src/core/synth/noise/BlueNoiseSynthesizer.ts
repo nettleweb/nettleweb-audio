@@ -3,7 +3,7 @@ import NoiseSynthesizer from "./NoiseSynthesizer.ts";
 export default class BlueNoiseSynthesizer extends NoiseSynthesizer implements nwa.BlueNoiseSynthesizer {
 	#sample: number = 0;
 
-	synth<T extends nwa.Samples>(samples: T): T {
+	override synth<T extends nwa.Samples>(samples: T): T {
 		const { gain, random } = this;
 		const length = samples.length;
 		let sample = this.#sample;
@@ -18,7 +18,7 @@ export default class BlueNoiseSynthesizer extends NoiseSynthesizer implements nw
 		return samples;
 	}
 
-	reset() {
+	override reset() {
 		this.#sample = 0;
 	}
 }
