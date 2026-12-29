@@ -1,4 +1,19 @@
-import { clamp16, clamp24, clamp32, clampInt } from "../util/math.js";
+
+function clampInt(x: number, min: number, max: number): number {
+	return x <= min ? min : x >= max ? max : Math.round(x);
+}
+
+function clamp16(x: number): number {
+	return x <= -0x8000 ? -0x8000 : x >= 0x7fff ? 0x7fff : Math.round(x);
+}
+
+function clamp24(x: number): number {
+	return x <= -0x8000_00 ? -0x8000_00 : x >= 0x7fff_ff ? 0x7fff_ff : Math.round(x);
+}
+
+function clamp32(x: number): number {
+	return x <= -0x8000_0000 ? -0x8000_0000 : x >= 0x7fff_ffff ? 0x7fff_ffff : Math.round(x);
+}
 
 export default function samples2wav({ samples, sampleRate, channels }: nwa.RawAudio, options?: nwa.Samples2WavOptions | nul): NettleWeb.Buffer {
 	const audioFormat = (options ||= {}).audioFormat || 3;
