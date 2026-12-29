@@ -20,6 +20,9 @@ import PianoSynthesizer from "./synth/tone/PianoSynthesizer.js";
 import { defineProperties, freeze, symToString } from "@nettleweb/core/intrinsics";
 import midi2events from "./midi/midi2events.js";
 import events2midi from "./midi/events2midi.js";
+import BlueNoiseSynthesizer from "./synth/noise/BlueNoiseSynthesizer.ts";
+import FuzzNoiseSynthesizer from "./synth/noise/FuzzNoiseSynthesizer.ts";
+import GaussianWhiteNoiseSynthesizer from "./synth/noise/GaussianWhiteNoiseSynthesizer.ts";
 
 const module: _NullProto<typeof NettleWeb.Audio> = {
 	__proto__: null,
@@ -40,9 +43,12 @@ const module: _NullProto<typeof NettleWeb.Audio> = {
 	TriangleSynthesizer: TriangleSynthesizer,
 	PianoSynthesizer: PianoSynthesizer,
 	NoiseSynthesizer: NoiseSynthesizer,
+	FuzzNoiseSynthesizer: FuzzNoiseSynthesizer,
+	BlueNoiseSynthesizer: BlueNoiseSynthesizer,
 	PinkNoiseSynthesizer: PinkNoiseSynthesizer,
 	WhiteNoiseSynthesizer: WhiteNoiseSynthesizer,
-	BrownNoiseSynthesizer: BrownNoiseSynthesizer
+	BrownNoiseSynthesizer: BrownNoiseSynthesizer,
+	GaussianWhiteNoiseSynthesizer: GaussianWhiteNoiseSynthesizer
 };
 
 NettleWeb.loadModule("audio", {

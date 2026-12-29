@@ -295,7 +295,7 @@ declare global {
 		/**
 		 * Tool for converting MIDI notes into raw audio samples
 		 */
-		export interface ToneSynthesizer {
+		export class ToneSynthesizer {
 			/**
 			 * The amplitude multipler for individual notes.
 			 * @default 0.08
@@ -351,72 +351,44 @@ declare global {
 			 */
 			_smoothstep(t: number): number;
 		}
-		export const ToneSynthesizer: {
-			new(): ToneSynthesizer;
-			readonly prototype: ToneSynthesizer;
-		};
 
 		/**
 		 * A tone synthesizer with sine waveform.
 		 */
-		export interface SineSynthesizer extends ToneSynthesizer {
-		}
-		export const SineSynthesizer: {
-			new(): SineSynthesizer;
-			readonly prototype: SineSynthesizer;
-		};
+		export class SineSynthesizer extends ToneSynthesizer { }
 
 		/**
 		 * A tone synthesizer with square waveform.
 		 */
-		export interface SquareSynthesizer extends ToneSynthesizer {
-		}
-		export const SquareSynthesizer: {
-			new(): SquareSynthesizer;
-			readonly prototype: SquareSynthesizer;
-		};
+		export class SquareSynthesizer extends ToneSynthesizer { }
 
 		/**
 		 * A tone synthesizer with sawtooth waveform.
 		 */
-		export interface SawtoothSynthesizer extends ToneSynthesizer {
-		}
-		export const SawtoothSynthesizer: {
-			new(): SawtoothSynthesizer;
-			readonly prototype: SawtoothSynthesizer;
-		};
+		export class SawtoothSynthesizer extends ToneSynthesizer { }
 
 		/**
 		 * A tone synthesizer with triangle waveform.
 		 */
-		export interface TriangleSynthesizer extends ToneSynthesizer {
-		}
-		export const TriangleSynthesizer: {
-			new(): TriangleSynthesizer;
-			readonly prototype: TriangleSynthesizer;
-		};
+		export class TriangleSynthesizer extends ToneSynthesizer { }
 
 		/**
 		 * A physics-based mathematical piano synthesizer with stiff-string inharmonicity,
 		 * coupled double-decay partials, unison detuning, felt hammer excitation, damper
 		 * release modeling, and soundboard body resonance.
 		 */
-		export interface PianoSynthesizer extends ToneSynthesizer {
+		export class PianoSynthesizer extends ToneSynthesizer {
 			/**
 			 * Maximum number of simultaneous active voices.
 			 * @default 48
 			 */
 			maxVoices: number;
 		}
-		export const PianoSynthesizer: {
-			new(): PianoSynthesizer;
-			readonly prototype: PianoSynthesizer;
-		};
 
 		/**
 		 * Tool for generating random noise samples.
 		 */
-		export interface NoiseSynthesizer {
+		export class NoiseSynthesizer {
 			/**
 			 * The amplitude multipler for output samples.
 			 * @default 0.8
@@ -435,38 +407,23 @@ declare global {
 			 */
 			reset(): void;
 		}
-		export const NoiseSynthesizer: {
-			new(): NoiseSynthesizer;
-			readonly prototype: NoiseSynthesizer;
-		};
 
-		export interface BlueNoiseSynthesizer extends NoiseSynthesizer {
+		export class FuzzNoiseSynthesizer extends NoiseSynthesizer {
+			/**
+			 * @default 10
+			 */
+			drive: number;
+			/**
+			 * @default 0.2
+			*/
+			threshold: number;
 		}
-		export const BlueNoiseSynthesizer: {
-			new(): BlueNoiseSynthesizer;
-			readonly prototype: BlueNoiseSynthesizer;
-		};
 
-		export interface PinkNoiseSynthesizer extends NoiseSynthesizer {
-		}
-		export const PinkNoiseSynthesizer: {
-			new(): PinkNoiseSynthesizer;
-			readonly prototype: PinkNoiseSynthesizer;
-		};
-
-		export interface BrownNoiseSynthesizer extends NoiseSynthesizer {
-		}
-		export const BrownNoiseSynthesizer: {
-			new(): BrownNoiseSynthesizer;
-			readonly prototype: BrownNoiseSynthesizer;
-		};
-
-		export interface WhiteNoiseSynthesizer extends NoiseSynthesizer {
-		}
-		export const WhiteNoiseSynthesizer: {
-			new(): WhiteNoiseSynthesizer;
-			readonly prototype: WhiteNoiseSynthesizer;
-		};
+		export class BlueNoiseSynthesizer extends NoiseSynthesizer { }
+		export class PinkNoiseSynthesizer extends NoiseSynthesizer { }
+		export class BrownNoiseSynthesizer extends NoiseSynthesizer { }
+		export class WhiteNoiseSynthesizer extends NoiseSynthesizer { }
+		export class GaussianWhiteNoiseSynthesizer extends NoiseSynthesizer { }
 	}
 }
 
