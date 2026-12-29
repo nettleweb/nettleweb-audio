@@ -144,6 +144,9 @@ Options:
 		case "triangle":
 			synth = new nwa.TriangleSynthesizer();
 			break;
+		case "piano":
+			synth = new nwa.PianoSynthesizer();
+			break;
 		default:
 			await println("Unsupported tone: " + tone);
 			return 1;

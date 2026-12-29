@@ -16,6 +16,7 @@ import SineSynthesizer from "./synth/SineSynthesizer.js";
 import SawtoothSynthesizer from "./synth/SawtoothSynthesizer.js";
 import TriangleSynthesizer from "./synth/TriangleSynthesizer.js";
 import SquareSynthesizer from "./synth/SquareSynthesizer.js";
+import PianoSynthesizer from "./synth/PianoSynthesizer.js";
 import { defineProperties, freeze, symToString } from "@nettleweb/core/intrinsics";
 import midi2events from "./midi/midi2events.js";
 import events2midi from "./midi/events2midi.js";
@@ -37,6 +38,7 @@ const module: _NullProto<typeof NettleWeb.Audio> = {
 	SquareSynthesizer: SquareSynthesizer,
 	SawtoothSynthesizer: SawtoothSynthesizer,
 	TriangleSynthesizer: TriangleSynthesizer,
+	PianoSynthesizer: PianoSynthesizer,
 	NoiseSynthesizer: NoiseSynthesizer,
 	PinkNoiseSynthesizer: PinkNoiseSynthesizer,
 	WhiteNoiseSynthesizer: WhiteNoiseSynthesizer,

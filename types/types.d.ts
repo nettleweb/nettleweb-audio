@@ -397,6 +397,23 @@ declare global {
 		};
 
 		/**
+		 * A physics-based mathematical piano synthesizer with stiff-string inharmonicity,
+		 * coupled double-decay partials, unison detuning, felt hammer excitation, damper
+		 * release modeling, and soundboard body resonance.
+		 */
+		export interface PianoSynthesizer extends ToneSynthesizer {
+			/**
+			 * Maximum number of simultaneous active voices.
+			 * @default 48
+			 */
+			maxVoices: number;
+		}
+		export const PianoSynthesizer: {
+			new(): PianoSynthesizer;
+			readonly prototype: PianoSynthesizer;
+		};
+
+		/**
 		 * Tool for generating random noise samples.
 		 */
 		export interface NoiseSynthesizer {
