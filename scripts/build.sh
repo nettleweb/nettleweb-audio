@@ -9,3 +9,4 @@ if ! [ -d ../node_modules/ ]; then
 fi
 
 tsc -p ../src/tsconfig.json
+chmod 0770 ../dist/cli/main.js
