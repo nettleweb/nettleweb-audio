@@ -440,6 +440,13 @@ declare global {
 			readonly prototype: NoiseSynthesizer;
 		};
 
+		export interface BlueNoiseSynthesizer extends NoiseSynthesizer {
+		}
+		export const BlueNoiseSynthesizer: {
+			new(): BlueNoiseSynthesizer;
+			readonly prototype: BlueNoiseSynthesizer;
+		};
+
 		export interface PinkNoiseSynthesizer extends NoiseSynthesizer {
 		}
 		export const PinkNoiseSynthesizer: {

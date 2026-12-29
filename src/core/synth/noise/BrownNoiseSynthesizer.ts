@@ -9,17 +9,11 @@ export default class BrownNoiseSynthesizer extends NoiseSynthesizer implements n
 		let sample = this.#sample;
 
 		for (let i = 0; i < length; i++) {
-			sample += (random.rand() * 2 - 1) * 0.05;
-			if (sample > 1.0)
-				sample = 1.0;
-			else if (sample < -1.0)
-				sample = -1.0;
-
+			sample = (sample + 0.02 * (random.rand() * 2 - 1)) / 1.02;
 			samples[i] += gain * sample;
 		}
 
 		this.#sample = sample;
-
 		return samples;
 	}
 
