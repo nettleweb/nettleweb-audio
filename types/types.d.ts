@@ -1,4 +1,4 @@
-/*! NettleWeb Audio (nwaudio) API Declarations | MIT License (See LICENSE.md for more information) !*/
+/*! NettleWeb Audio API Declarations | MITNC-1.1 License !*/
 /// <reference lib="es2015" />
 import NettleWeb from "@nettleweb/core";
 

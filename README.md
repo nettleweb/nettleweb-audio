@@ -62,4 +62,4 @@ nwaudio midi2audio input.mid output.wav
 ```
 
 ## License
-This repository is licensed under the [MITNC-1.0 License](https://git.unbioctium.com/mirror/mitnc). You are free to modify or redistribute this project under the terms stated in `LICENSE.md`.
+This repository is licensed under the [MITNC-1.1 License](https://git.unbioctium.com/mirror/mitnc). You are free to modify or redistribute this project under the terms stated in `LICENSE.md`.
