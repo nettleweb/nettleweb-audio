@@ -1,8 +1,8 @@
 {
 	"name": "@nettleweb/audio",
 	"author": "NettleWeb Development Team <support@nettleweb.com> (https://nettleweb.com/)",
-	"license": "MIT",
-	"version": "0.1.1",
+	"license": "SEE LICENSE IN LICENSE.md",
+	"version": "0.1.2",
 	"homepage": "https://github.com/nettleweb/nettleweb-audio",
 	"description": "A simple, lightweight raw audio and MIDI processing library written in pure JavaScript.",
 	"bin": {
@@ -12,14 +12,13 @@
 		"audio2midi": "./dist/cli/main.js",
 		"midi2audio": "./dist/cli/main.js"
 	},
-	"main": "./dist/core/main.js",
 	"type": "module",
+	"main": "./dist/core/main.js",
 	"types": "./types/types.d.ts",
 	"files": [
 		"/dist/",
 		"/types/"
 	],
-	"module": "main.js",
 	"exports": {
 		"types": "./types/types.d.ts",
 		"import": "./dist/core/main.js",
