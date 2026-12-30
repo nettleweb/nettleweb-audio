@@ -117,6 +117,22 @@ Options:
 		}
 	}
 
+	const converter = new nwa.Audio2MIDI();
+	if (tuning != null)
+		converter.tuning = tuning;
+	if (numBins != null)
+		converter.numBins = numBins;
+	if (hopSize != null)
+		converter.hopSize = hopSize;
+	if (frameSize != null)
+		converter.frameSize = frameSize;
+	if (minFrequency != null)
+		converter.minFrequency = minFrequency;
+	if (binsPerOctave != null)
+		converter.binsPerOctave = binsPerOctave;
+	if (magnitudeThreshold != null)
+		converter.magnitudeThreshold = magnitudeThreshold;
+
 	const buffer = await checkReadInputFile(input, cmd);
 	if (buffer == null)
 		return 1;
@@ -124,17 +140,5 @@ Options:
 	const samples = nwa.wav2samples(buffer);
 	nwa.normalize(samples.samples, { maxAmplitude: 1.0 });
 
-	return (await checkWriteOutputFile(output || fallbackOutputFile("mid"), cmd, nwa.seq2midi(nwa.audio2midi(samples, {
-		tuning: tuning,
-		numBins: numBins,
-		hopSize: hopSize,
-		frameSize: frameSize,
-		minFrequency: minFrequency,
-		binsPerOctave: binsPerOctave,
-		magnitudeThreshold: magnitudeThreshold,
-
-		progressCallback: (time, mag) => {
-			console.log("Processed (sec): " + time.toFixed(2) + ", Current Maximum Magnitude: " + mag);
-		}
-	})))) ? 0 : 1;
+	return (await checkWriteOutputFile(output || fallbackOutputFile("mid"), cmd, nwa.events2midi(converter.convert(samples)))) ? 0 : 1;
 }

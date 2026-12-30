@@ -208,65 +208,89 @@ declare global {
 		export function normalize<T extends Samples>(samples: T, options?: NormalizeOptions | nul): T;
 
 		/**
-		 * Available options for `audio2midi`.
+		 * Tool for converting raw audio samples into MIDI events using constant Q transform.
+		 * The input audio must be mono (channels=1) for the conversion to work properly.
+		 *
+		 * Supports changeable settings and streaming input/output via `process()` and `flush()`.
+		 *
+		 * Note: This class is for testing only, as it does not handle overtones properly and the
+		 * output quality and performance is very limited.
 		 */
-		export interface Audio2MIDIOptions {
+		export class Audio2MIDI {
 			/**
-			 * The tuning frequency of the A4 note.
+			 * Sample rate of the input audio samples in Hz.
+			 * @default 48000
+			 */
+			sampleRate: number;
+			/**
+			 * The tuning frequency of the A4 note in Hz.
 			 * @default 440
 			 */
-			tuning?: number | nul;
+			tuning: number;
 			/**
-			 * The total number of frequency steps used in CQT.
+			 * The total number of frequency bins used in CQT.
 			 * @default 84
 			 */
-			numBins?: number | nul;
+			numBins: number;
 			/**
 			 * The number of samples to advance between frames.
 			 * @default 1024
 			 */
-			hopSize?: number | nul;
+			hopSize: number;
 			/**
 			 * The number of samples per CQT frame.
 			 * @default 4096
 			 */
-			frameSize?: number | nul;
+			frameSize: number;
 			/**
-			 * The minimum frequency allowed for CQT.
+			 * The minimum frequency allowed for CQT in Hz.
 			 * @default 27.5 - A0 (lowest piano note)
 			 */
-			minFrequency?: number | nul;
+			minFrequency: number;
 			/**
-			 * The number of semitones between each octave.
+			 * The number of semitones (bins) between each octave.
 			 * @default 12
 			 */
-			binsPerOctave?: number | nul;
+			binsPerOctave: number;
 			/**
 			 * The minimum CQT magnitude for a note to be recognized.
+			 * @default 0.001
 			 */
-			magnitudeThreshold?: number | nul;
+			magnitudeThreshold: number;
 			/**
-			 * An optional callback function for tracking the conversion progress. Called after
-			 * processing 2 seconds of audio data each time.
-			 * @param timeSec The current time of the input audio processed in seconds
-			 * @param maxMagnitude The current maximum CQT magnitude value
+			 * Reference maximum CQT magnitude mapped to MIDI velocity 127.
+			 * @default 0.18
 			 */
-			progressCallback?: ((
-				timeSec: number,
-				maxMagnitude: number
-			) => void) | nul;
-		}
+			maxMagnitude: number;
+			/**
+			 * Minimum note duration in seconds required before emitting a note-on event.
+			 * Set to `0` for immediate single-frame detection.
+			 * @default 0.03
+			 */
+			minNoteDuration: number;
 
-		/**
-		 * Convert a raw audio data into a MIDI sequence using constant Q transform. The input audio
-		 * must be mono (channels=1) for the conversion to work properly.
-		 *
-		 * Note: This function is for testing only, as it does not handle overtones properly and the
-		 * output quality and performance is very limited.
-		 * @param audio the input audio data
-		 * @param options the options used for the transformation
-		 */
-		export function audio2midi(audio: RawAudio, options?: Audio2MIDIOptions | nul): MIDINote[];
+			/**
+			 * Convert a complete `RawAudio` object into an array of MIDI events.
+			 * Uses `audio.sampleRate` without permanently modifying `this.sampleRate`.
+			 */
+			convert(audio: RawAudio): MIDIEvent[];
+			/**
+			 * Process a chunk of raw mono audio samples in streaming mode and return any newly
+			 * detected MIDI events. If `events` is provided, detected events are appended to it
+			 * and that same array is returned.
+			 */
+			process(samples: Samples, events?: MIDIEvent[] | nul): MIDIEvent[];
+			/**
+			 * Finalize the current stream by emitting note-off events for all active notes and
+			 * clearing buffered input samples. If `events` is provided, emitted events are
+			 * appended to it and that same array is returned.
+			 */
+			flush(events?: MIDIEvent[] | nul): MIDIEvent[];
+			/**
+			 * Reset all internal buffers, active/pending notes, and timestamps to their initial state.
+			 */
+			reset(): void;
+		}
 
 		/**
 		 * Tool for converting MIDI notes into raw audio samples
