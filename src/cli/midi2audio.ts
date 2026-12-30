@@ -197,12 +197,7 @@ Options:
 	if (buffer == null)
 		return 1;
 
-	const samples = nwa.midi2audio(nwa.midi2events(buffer), {
-		synth: synth,
-		progressCallback: (time) => {
-			console.log("Processed (sec): " + time.toFixed(2));
-		}
-	});
+	const samples = synth.synth(nwa.midi2events(buffer));
 
 	if (normalize != null)
 		nwa.normalize(samples.samples, { maxAmplitude: normalize });

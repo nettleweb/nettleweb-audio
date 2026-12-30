@@ -269,30 +269,6 @@ declare global {
 		export function audio2midi(audio: RawAudio, options?: Audio2MIDIOptions | nul): MIDINote[];
 
 		/**
-		 * Available options for `midi2audio`.
-		 */
-		export interface MIDI2AudioOptions {
-			/**
-			 * The synthesizer to use for producing samples from MIDI notes. A `SineSynthesizer`
-			 * with default settings is used when not specified.
-			 */
-			synth?: ToneSynthesizer | nul;
-			/**
-			 * An optional callback for tracking the progress.
-			 */
-			progressCallback?: ((timeSec: number) => void) | nul;
-		}
-
-		/**
-		 * Synthesize a MIDI sequence into raw audio data. The output samples will always be in
-		 * float32 format. You may need to invoke `resample` to convert it into PCM format.
-		 *
-		 * Note: This function is for testing only. It does not supported advanced synthesizing
-		 * techniques such as soundfonts or predefined models.
-		 */
-		export function midi2audio(midi: MIDIEvent[], options?: MIDI2AudioOptions | nul): RawAudio;
-
-		/**
 		 * Tool for converting MIDI notes into raw audio samples
 		 */
 		export class ToneSynthesizer {
@@ -327,6 +303,10 @@ declare global {
 			 */
 			maxVoices: number;
 
+			/**
+			 * Synthesize a MIDI sequence into raw audio samples.
+			 */
+			synth(midi: MIDIEvent[]): RawAudio;
 			/**
 			 * Mark a note at the given pitch as active with an optional velocity.
 			 */

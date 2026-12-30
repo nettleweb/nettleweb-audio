@@ -37,7 +37,7 @@
 		"url": "git+https://github.com/nettleweb/nettleweb-audio.git"
 	},
 	"dependencies": {
-		"@nettleweb/core": "^0.4.4"
+		"@nettleweb/core": "^0.4.5"
 	},
 	"devDependencies": {
 		"@types/node": "^26.6.12",

@@ -260,6 +260,44 @@ export default class ToneSynthesizer extends NettleWeb.Null implements nwa.ToneS
 		}
 	}
 
+	synth(events: nwa.MIDIEvent[]): nwa.RawAudio {
+		const sampleRate = this.sampleRate;
+
+		let totalTime = 0;
+		for (const e of events)
+			totalTime += e.deltaTime;
+
+		const nSamples = Math.ceil((totalTime + this.release) * sampleRate);
+		const samples = new Float32Array(nSamples);
+		let offset = 0;
+
+		this.allNoteOff(true);
+
+		for (const { pitch, noteOn, velocity, deltaTime } of events) {
+			const evSamples = Math.round(deltaTime * sampleRate);
+			if (evSamples > 0) { // render existing audio up to this event
+				const end = offset + evSamples;
+				this._process(samples.subarray(offset, end));
+				offset = end;
+			}
+
+			// apply event
+			if (noteOn)
+				this.noteOn(pitch, velocity);
+			else
+				this.noteOff(pitch);
+		}
+
+		if (offset < nSamples) // process remaining
+			this._process(samples.subarray(offset, nSamples));
+
+		return {
+			samples: samples,
+			channels: 1,
+			sampleRate: sampleRate
+		};
+	}
+
 	noteOn(pitch: number, velocity?: number | nul): void {
 		const sampleRate = this.sampleRate;
 		this._prepareBus(sampleRate);

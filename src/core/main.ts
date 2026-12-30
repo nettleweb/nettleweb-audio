@@ -5,7 +5,6 @@ import audio2midi from "./transform/audio2midi.js";
 import seq2midi from "./midi/seq2midi.js";
 import midi2seq from "./midi/midi2seq.js";
 import resample from "./wav/resample.js";
-import midi2audio from "./transform/midi2audio.js";
 import normalize from "./wav/normalize.js";
 import NoiseSynthesizer from "./synth/noise/NoiseSynthesizer.js";
 import PinkNoiseSynthesizer from "./synth/noise/PinkNoiseSynthesizer.js";
@@ -31,7 +30,6 @@ const module: _NullProto<typeof NettleWeb.Audio> = {
 	resample: resample,
 	normalize: normalize,
 	audio2midi: audio2midi,
-	midi2audio: midi2audio,
 	midi2events: midi2events,
 	events2midi: events2midi,
 	samples2wav: samples2wav,
