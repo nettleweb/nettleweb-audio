@@ -95,30 +95,6 @@ declare global {
 		export function samples2wav(data: RawAudio, options?: Samples2WavOptions): Buffer;
 
 		/**
-		 * An object representation of a single MIDI note.
-		 * @deprecated - Use MIDIEvent instead
-		 */
-		export interface MIDINote {
-			/**
-			 * The MIDI note number representing the pitch of the note, varies from 0 to 127.
-			 * 60=C4  69=A4  108=C8
-			 */
-			pitch: number;
-			/**
-			 * The velocity of the note, varies from 0 to 127.
-			 */
-			velocity: number;
-			/**
-			 * The duration, in seconds, of the note.
-			 */
-			duration: number;
-			/**
-			 * The start time, in seconds, relative to the MIDI sequence.
-			 */
-			startTime: number;
-		}
-
-		/**
 		 * An object representing a MIDI event.
 		 */
 		export interface MIDIEvent {
@@ -139,20 +115,6 @@ declare global {
 			 */
 			deltaTime: number;
 		}
-
-		/**
-		 * Decode a MIDI file buffer into a sequence. Currently this function only supports decoding
-		 * notes. Other metadata such as tempos, time signatures are ignored.
-		 * @param data the binary data of a MIDI file
-		 * @deprecated Use midi2events
-		 */
-		export function midi2seq(data: Buffer): MIDINote[];
-		/**
-		 * Encode a MIDI sequence into a binary MIDI buffer.
-		 * @param seq the MIDI notes to be encoded
-		 * @deprecated Use events2midi
-		 */
-		export function seq2midi(seq: MIDINote[]): Buffer;
 
 		/**
 		 * Decode a MIDI file buffer into an array of MIDI events. Only note on/off events are
@@ -212,56 +174,18 @@ declare global {
 		 * The input audio must be mono (channels=1) for the conversion to work properly.
 		 *
 		 * Supports changeable settings and streaming input/output via `process()` and `flush()`.
-		 *
-		 * Note: This class is for testing only, as it does not handle overtones properly and the
-		 * output quality and performance is very limited.
 		 */
 		export class Audio2MIDI {
-			/**
-			 * Sample rate of the input audio samples in Hz.
-			 * @default 48000
-			 */
-			sampleRate: number;
 			/**
 			 * The tuning frequency of the A4 note in Hz.
 			 * @default 440
 			 */
 			tuning: number;
 			/**
-			 * The total number of frequency bins used in CQT.
-			 * @default 84
+			 * Sample rate of the input audio samples in Hz.
+			 * @default 48000
 			 */
-			numBins: number;
-			/**
-			 * The number of samples to advance between frames.
-			 * @default 1024
-			 */
-			hopSize: number;
-			/**
-			 * The number of samples per CQT frame.
-			 * @default 4096
-			 */
-			frameSize: number;
-			/**
-			 * The minimum frequency allowed for CQT in Hz.
-			 * @default 27.5 - A0 (lowest piano note)
-			 */
-			minFrequency: number;
-			/**
-			 * The number of semitones (bins) between each octave.
-			 * @default 12
-			 */
-			binsPerOctave: number;
-			/**
-			 * The minimum CQT magnitude for a note to be recognized.
-			 * @default 0.001
-			 */
-			magnitudeThreshold: number;
-			/**
-			 * Reference maximum CQT magnitude mapped to MIDI velocity 127.
-			 * @default 0.18
-			 */
-			maxMagnitude: number;
+			sampleRate: number;
 			/**
 			 * Minimum note duration in seconds required before emitting a note-on event.
 			 * Set to `0` for immediate single-frame detection.

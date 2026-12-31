@@ -1,5 +1,5 @@
 import NettleWeb from "@nettleweb/core";
-import { Radix2FFT } from "../util/CQT.js";
+import { Radix2FFT } from "./CQT.ts";
 import {
 	ANCHOR_PITCH_COUNT,
 	ANCHOR_PITCH_MIN,
@@ -156,15 +156,8 @@ const HANN_LO = buildHann(N_FFT_LO);
  * Supports both batch (`convert()`) and low-latency streaming (`process()` / `flush()`) modes.
  */
 export default class Audio2MIDI extends NettleWeb.Null implements nwa.Audio2MIDI {
-	sampleRate: number = 48000;
 	tuning: number = 440;
-	numBins: number = 88;
-	hopSize: number = 1024;
-	frameSize: number = 4096;
-	minFrequency: number = 27.5; // A0
-	binsPerOctave: number = 12;
-	magnitudeThreshold: number = 0.001;
-	maxMagnitude: number = 0.18;
+	sampleRate: number = 48000;
 	minNoteDuration: number = 0.03;
 
 	// Cached tuning-dependent harmonic dictionary
