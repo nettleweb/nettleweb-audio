@@ -1,5 +1,5 @@
 import nwa from "@nettleweb/audio";
-import { checkReadInputFile, checkWriteOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, version } from "./clinit.js";
+import { checkReadInputFile, checkWriteOutputFile, fallbackOutputFile, invalidArgs, invalidOpt, println, version } from "./clinit.ts";
 
 const enum Parse {
 	None,

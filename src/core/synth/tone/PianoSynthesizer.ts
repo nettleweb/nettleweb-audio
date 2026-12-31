@@ -1,4 +1,4 @@
-import ToneSynthesizer, { ToneVoice, VoiceState } from "./ToneSynthesizer.js";
+import ToneSynthesizer, { ToneVoice, VoiceState } from "./ToneSynthesizer.ts";
 import {
 	ANCHOR_PITCH_COUNT,
 	ANCHOR_PITCH_MIN,
@@ -18,7 +18,7 @@ import {
 	VEL_ANCHORS,
 	VEL_GAIN,
 	VEL_LAYER_COUNT
-} from "./pianoData.js";
+} from "./pianoData.ts";
 
 const TWO_PI = 2 * Math.PI;
 const MAX_PARTIALS = MAX_MODEL_PARTIALS;

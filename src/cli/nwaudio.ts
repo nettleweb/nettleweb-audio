@@ -1,8 +1,8 @@
-import audio2midi from "./audio2midi.js";
-import { invalidOpt, println, version } from "./clinit.js";
-import midi2audio from "./midi2audio.js";
-import normalize from "./normalize.js";
-import resample from "./resample.js";
+import audio2midi from "./audio2midi.ts";
+import { invalidOpt, println, version } from "./clinit.ts";
+import midi2audio from "./midi2audio.ts";
+import normalize from "./normalize.ts";
+import resample from "./resample.ts";
 
 async function showUsage() {
 	await version();

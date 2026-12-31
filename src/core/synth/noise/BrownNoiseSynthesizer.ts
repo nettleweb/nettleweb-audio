@@ -1,4 +1,4 @@
-import NoiseSynthesizer from "./NoiseSynthesizer.js";
+import NoiseSynthesizer from "./NoiseSynthesizer.ts";
 
 export default class BrownNoiseSynthesizer extends NoiseSynthesizer implements nwa.BrownNoiseSynthesizer {
 	#sample: number = 0;

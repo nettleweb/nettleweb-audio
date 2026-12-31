@@ -1,4 +1,4 @@
-import NoiseSynthesizer from "./NoiseSynthesizer.js";
+import NoiseSynthesizer from "./NoiseSynthesizer.ts";
 
 export default class PinkNoiseSynthesizer extends NoiseSynthesizer implements nwa.PinkNoiseSynthesizer {
 	#b0: number = 0;

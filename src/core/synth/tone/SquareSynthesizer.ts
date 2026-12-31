@@ -1,4 +1,4 @@
-import ToneSynthesizer from "./ToneSynthesizer.js";
+import ToneSynthesizer from "./ToneSynthesizer.ts";
 
 export default class SquareSynthesizer extends ToneSynthesizer implements nwa.SquareSynthesizer {
 	override _waveform(phase: number): number {

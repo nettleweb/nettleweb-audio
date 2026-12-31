@@ -1,4 +1,4 @@
-import ToneSynthesizer from "./ToneSynthesizer.js";
+import ToneSynthesizer from "./ToneSynthesizer.ts";
 
 export default class SawtoothSynthesizer extends ToneSynthesizer implements nwa.SawtoothSynthesizer {
 	override _waveform(phase: number): number {

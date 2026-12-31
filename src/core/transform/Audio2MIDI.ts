@@ -5,7 +5,7 @@ import {
 	ANCHOR_PITCH_MIN,
 	ANCHOR_PITCH_STEP,
 	INHARM_B
-} from "../synth/tone/pianoData.js";
+} from "../synth/tone/pianoData.ts";
 import {
 	DEFAULT_FRAME_THRESHOLD,
 	DEFAULT_ONSET_THRESHOLD,
@@ -13,7 +13,7 @@ import {
 	MLPWeights,
 	ONSET_MLP,
 	VELOCITY_WEIGHTS
-} from "./a2mWeights.js";
+} from "./a2mWeights.ts";
 
 const INTERNAL_SR = 16000;
 const HOP = 160; // 10 ms hop

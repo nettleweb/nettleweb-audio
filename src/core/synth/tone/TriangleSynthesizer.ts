@@ -1,4 +1,4 @@
-import ToneSynthesizer from "./ToneSynthesizer.js";
+import ToneSynthesizer from "./ToneSynthesizer.ts";
 
 export default class TriangleSynthesizer extends ToneSynthesizer implements nwa.TriangleSynthesizer {
 	override _waveform(phase: number): number {
