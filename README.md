@@ -51,6 +51,9 @@ import nwa from "@nettleweb/audio";
 // decode wav file
 const samples = nwa.wav2samples(fs.readFileSync("input.wav"));
 
+// normalize samples peak to 1.0
+nwa.normalize(samples, { maxAmplitude: 1.0 });
+
 // initialize converter
 const converter = new nwa.Audio2MIDI();
 

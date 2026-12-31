@@ -2,8 +2,6 @@ import NettleWeb from "@nettleweb/core";
 import samples2wav from "./wav/samples2wav.js";
 import wav2samples from "./wav/wav2samples.js";
 import Audio2MIDI from "./transform/Audio2MIDI.js";
-import seq2midi from "./midi/seq2midi.js";
-import midi2seq from "./midi/midi2seq.js";
 import resample from "./wav/resample.js";
 import normalize from "./wav/normalize.js";
 import NoiseSynthesizer from "./synth/noise/NoiseSynthesizer.js";
@@ -25,8 +23,6 @@ import GaussianWhiteNoiseSynthesizer from "./synth/noise/GaussianWhiteNoiseSynth
 
 const module: _NullProto<typeof NettleWeb.Audio> = {
 	__proto__: null,
-	midi2seq: midi2seq,
-	seq2midi: seq2midi,
 	resample: resample,
 	normalize: normalize,
 	Audio2MIDI: Audio2MIDI,
