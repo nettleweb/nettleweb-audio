@@ -9,56 +9,58 @@ A simple, lightweight raw audio and MIDI processing library written in pure Java
  - Written from scratch, zero dependencies
 
 ## Install
-```
+```sh
 npm install @nettleweb/audio@latest
 ```
 Alternatively, you can install this package globally for the `nwaudio` CLI. See usage examples below for more details.
 
 ## Usage
-### Encode/Decode WAV and MIDI file
-```js
-import nwa from "@nettleweb/audio";
-
-// decoding wav
-const {
-	samples, // float64array
-	channels, // int
-	sampleRate // int
-} = nwa.wav2samples(wavBuffer);
-
-// decoding midi
-const notes = nwa.midi2seq(midiBuffer);
-
-// encoding wav
-const wavBuffer = nwa.samples2wav({
-	samples: samples,
-	channels: channels,
-	sampleRate: sampleRate
-});
-
-// encoding midi
-const midiBuffer = nwa.seq2midi(notes);
-```
 
 ### Converting MIDI to WAV
 **API**:
 ```js
+import fs from "fs";
 import nwa from "@nettleweb/audio";
 
+// decode midi file
+const midi = nwa.midi2events(fs.readFileSync("input.mid"));
+
+// initialize synthesizer
+const synth = new nwa.PianoSynthesizer();
+
+// optional settings
+synth.gain = 0.1;
+synth.tuning = 440;
+synth.maxVoices = 64;
+
+// render wav
+const samples = synth.synth(midi);
+fs.writeFileSync("output.wav", nwa.samples2wav(samples));
+```
+**CLI**:
+```sh
+nwaudio midi2audio --tone piano --gain 0.05 input.mid output.wav
+```
+
+### Converting WAV to MIDI
+**API**:
+```js
+import fs from "fs";
 import nwa from "@nettleweb/audio";
 
-const seq = nwa.midi2seq(midiBuffer);
+// decode wav file
+const samples = nwa.wav2samples(fs.readFileSync("input.wav"));
 
-const samples = nwa.midi2audio(seq, {
-	synth: new nwa.SineSynthesizer()
-});
+// initialize converter
+const converter = new nwa.Audio2MIDI();
 
-const wavBuffer = nwa.samples2wav(samples);
+// convert to midi
+const midi = converter.convert(samples);
+fs.writeFileSync("output.mid", nwa.events2midi(midi));
 ```
-
-**CLI**
-```
-nwaudio midi2audio input.mid output.wav
+**CLI**:
+```sh
+nwaudio audio2midi input.wav output.mid
 ```
 
 ## License
